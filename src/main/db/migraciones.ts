@@ -2115,6 +2115,23 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    version: 41,
+    descripcion: 'Índices para que buscar la cuota de una póliza en un mes no recorra el mes entero',
+    // «La cuota de ESTA póliza en ESTE mes» se pregunta una vez por póliza en el listado de Pólizas, en
+    // la reparación de cuotas repetidas y al completar coberturas. Con los índices que había, SQLite
+    // elegía \`idx_cuotas_mes_periodo_baja\` y recorría las ~3.000 cuotas del mes por cada póliza: la
+    // reparación —que corre después de cada alta que llega de otra sucursal— tardaba varios segundos
+    // para no encontrar nada, y mientras tanto la ventana quedaba congelada.
+    // Los otros dos sostienen los EXISTS por fila que preguntan si una cuota tiene una baja o un
+    // rechazo colgando. Son sólo índices de ESTA computadora: nada de esto viaja al servidor.
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_cuotas_mes_poliza_periodo ON cuotas_mes (poliza_id, periodo, dada_de_baja);
+      CREATE INDEX IF NOT EXISTS idx_filas_crudas_pestana_hoja ON filas_crudas (pestana, en_la_hoja);
+      CREATE INDEX IF NOT EXISTS idx_bajas_cuota_fila ON bajas (cuota_fila_id);
+      CREATE INDEX IF NOT EXISTS idx_rechazos_cuota_fila ON rechazos_debito (cuota_fila_id);
+    `,
+  },
 ]
 
 export function ejecutarMigraciones(db: Database): void {
