@@ -35,6 +35,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     cambios: [
       { tipo: 'agregado', texto: 'Clientes: «Cargar desde la póliza (PDF)» ahora también lee pólizas de moto. Completa la moto igual que un auto (patente, marca, modelo, año, motor y chasis) y la guarda como moto. Entre lo leído aparece «Tipo» (Auto o Moto), para revisarlo y corregirlo si hiciera falta.' },
       { tipo: 'modificado', texto: 'Clientes: el PDF de la póliza ahora puede pesar hasta 90 MB (antes, 20 MB), así entran las pólizas escaneadas. Con un PDF pesado la pantalla avisa que subirlo y leerlo puede tardar unos minutos.' },
+      { tipo: 'corregido', texto: 'El programa ya no se queda congelado unos segundos mientras se está cargando un seguro. Pasaba cada vez que otra sucursal cargaba una póliza o un cliente nuevo: la computadora revisaba la cartera entera y la pantalla quedaba tildada hasta que terminaba. Ahora esa revisión es prácticamente instantánea, y el listado de Pólizas también abre más rápido.' },
     ],
   },
   {
