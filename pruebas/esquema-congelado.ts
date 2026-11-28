@@ -96,4 +96,6 @@ export const HUELLAS_POR_VERSION: Record<number, string> = {
   39: 'ba369a6cc047f86f',
   // La 40 crea la caché local de lo que confirman las APIs de las aseguradoras (Cartera → Asegurados).
   40: 'c62883b4298dc0da',
+  // La 41 sólo suma índices: la cuota de una póliza en un mes, y las bajas y rechazos por cuota.
+  41: '53c3ce9a8cda8e98',
 }
