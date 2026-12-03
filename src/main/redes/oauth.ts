@@ -11,6 +11,7 @@
 import { BrowserWindow } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { ErrorDeNegocio } from '../servicios/errores'
+import { agenteDeUsuarioSoloAscii } from './agenteDeUsuario'
 import { urlDeAutorizacion } from './meta'
 
 /** Si en cinco minutos nadie terminó de ingresar, se cierra sola: no puede quedar una ventana viva. */
@@ -62,6 +63,8 @@ export async function pedirCodigoDeAutorizacion(ingreso: IngresoDeRed): Promise<
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, partition: particion },
   })
+  // Sin esto Facebook contesta «4xx Client Error» de entrada, por la tilde de «Gestión» (ver agenteDeUsuario.ts).
+  ventana.webContents.setUserAgent(agenteDeUsuarioSoloAscii(ventana.webContents.getUserAgent()))
 
   return new Promise<string>((resolver, rechazar) => {
     let terminado = false
