@@ -28,6 +28,9 @@ export const PERMISOS_DE_META = [
   'pages_show_list',
   'pages_read_engagement',
   'pages_manage_posts',
+  // Sin éste, `me/accounts` vuelve VACÍO para las Páginas que están dentro de un portafolio empresarial
+  // (Meta Business), aunque la persona las haya marcado al autorizar. Pasó con las de la agencia.
+  'business_management',
   'instagram_basic',
   'instagram_content_publish',
 ] as const
