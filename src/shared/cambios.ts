@@ -30,6 +30,13 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.9',
+    fecha: '2026-12-03',
+    cambios: [
+      { tipo: 'corregido', texto: 'Marketing → Redes: «Vincular cuenta» ya abre el ingreso de Facebook. Antes la ventana mostraba de entrada una página en blanco que decía «4xx Client Error» y no se podía vincular ninguna página.' },
+    ],
+  },
+  {
     version: '18.1.8',
     fecha: '2026-11-27',
     cambios: [
