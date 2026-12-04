@@ -210,9 +210,9 @@ test('nombresParecidos compara por palabras, sin importar el orden, las tildes n
   assert.equal(nombresParecidos('', 'GOMEZ JUAN'), true)
 })
 
-test('faltantesDelAlta con cliente nuevo pide DNI, celular, email, forma de pago y lo de la póliza', () => {
+test('faltantesDelAlta con cliente nuevo pide DNI, celular, forma (el email es opcional) de pago y lo de la póliza', () => {
   const faltan = faltantesDelAlta({ clienteExistente: false, cliente: clienteVacio({ nombre: 'GOMEZ JUAN' }), vehiculo: VEHICULO_VACIO, poliza: POLIZA_VACIA })
-  assert.deepEqual(faltan, ['DNI/CUIT', 'Celular', 'Email', 'Forma de pago', 'Compañía', 'Número de póliza (o de propuesta)', 'Cobertura', 'Patente (o marca y modelo)'])
+  assert.deepEqual(faltan, ['DNI/CUIT', 'Celular', 'Forma de pago', 'Compañía', 'Número de póliza (o de propuesta)', 'Cobertura', 'Patente (o marca y modelo)'])
 })
 
 test('faltantesDelAlta con cliente existente no pide los datos del cliente', () => {

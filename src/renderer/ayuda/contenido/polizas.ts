@@ -23,6 +23,14 @@ export const AYUDA_POLIZAS: Record<string, ContenidoDeAyuda> = {
         ],
       },
       {
+        titulo: 'Bajar la póliza y la cuponera de la compañía',
+        parrafos: [
+          'Con la póliza abierta, el botón «De la compañía» baja de la propia aseguradora el PDF de la póliza y la cuponera de pago, y lo abre solo. No hace falta entrar al portal de productores.',
+          'Hoy se puede con cuatro compañías: ATM (póliza y cuponera), La Equidad (cuponera), Galeno (póliza; pide la rama, y automotores es la 4) y Seguros Rivadavia (póliza y recibos para Pago Fácil o Bapro). En la cuponera se puede elegir hasta qué fecha traer los cupones; sin fecha, la compañía manda los que ella decida (ATM, los próximos 3 meses). Con Mercantil Andina y las demás compañías el botón avisa que no se puede, porque no ofrecen esos documentos en su conexión: hay que bajarlos de su portal.',
+          'Para ATM y La Equidad tiene que estar cargada su cuenta en esta computadora (Administración → API Aseguradoras). La cuponera de Equidad se busca por la patente, así que la póliza tiene que tenerla cargada. El archivo no queda guardado en la póliza: se vuelve a pedir cuando haga falta.',
+        ],
+      },
+      {
         titulo: 'Los tres estados de una póliza',
         parrafos: [
           'El estado se calcula solo, no lo elige nadie a mano. Una póliza está Activa mientras no se le puso una fecha de baja y su vigencia no pasó (o no tiene vigencia cargada, en cuyo caso se la sigue considerando activa). Pasa a Vencida cuando su fecha de vigencia «hasta» ya quedó atrás pero nadie la dio de baja: sigue siendo parte de la cartera, sólo que hay que renovarla o resolverla, por eso se marca en ámbar y no en rojo. Pasa a Baja únicamente cuando alguien la dio de baja a propósito, con un motivo.',

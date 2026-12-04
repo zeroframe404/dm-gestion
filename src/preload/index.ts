@@ -215,6 +215,8 @@ const api: ApiDm = {
     darDeBaja: (polizaId, datos) => invocar('polizas:darDeBaja', polizaId, datos),
     guardarPdf: (polizaId) => invocar('polizas:guardarPdf', polizaId),
     imprimir: (polizaId) => invocar('polizas:imprimir', polizaId),
+    documentosDeCompania: (polizaId) => invocar('polizas:documentosDeCompania', polizaId),
+    bajarDocumentoDeCompania: (pedido) => invocar('polizas:bajarDocumentoDeCompania', pedido),
     adjuntos: (polizaId) => invocar('polizas:adjuntos', polizaId),
     adjuntarArchivos: (polizaId, archivos) => invocar('polizas:adjuntarArchivos', polizaId, archivos),
     adjuntar: (polizaId, rutas) => invocar('polizas:adjuntar', polizaId, rutas),
@@ -481,6 +483,13 @@ const api: ApiDm = {
     borrarCredenciales: () => invocar('rus:borrarCredenciales'),
     traerDelServidor: () => invocar('rus:traerDelServidor'),
     probar: () => invocar('rus:probar'),
+  },
+  rivadavia: {
+    estado: () => invocar('rivadavia:estado'),
+    guardarCredenciales: (datos) => invocar('rivadavia:guardarCredenciales', datos),
+    borrarCredenciales: () => invocar('rivadavia:borrarCredenciales'),
+    traerDelServidor: () => invocar('rivadavia:traerDelServidor'),
+    probar: () => invocar('rivadavia:probar'),
   },
   multicotizador: {
     aseguradoras: () => invocar('multicotizador:aseguradoras'),

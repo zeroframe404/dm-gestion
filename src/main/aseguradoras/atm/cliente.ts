@@ -157,7 +157,7 @@ export function crearClienteAtm(cuenta: CuentaAtm, opciones: OpcionesDeCliente =
           body: sobreSoap(metodo, docIn),
         },
         ESPERA_SOAP_MS,
-        /Propuesta/i.test(metodo) ? 'la emisión' : 'la cotización',
+        /Propuesta/i.test(metodo) ? 'la emisión' : /Reportes/i.test(metodo) ? 'la descarga del documento' : 'la cotización',
       )
       try {
         return resultadoDelSobre(metodo, texto)

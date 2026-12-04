@@ -6,12 +6,14 @@ import {
   AMBIENTES_ATM,
   AMBIENTES_EQUIDAD,
   AMBIENTES_MERCANTIL,
+  AMBIENTES_RIVADAVIA,
   AMBIENTES_RUS,
   EMPRESA_EQUIDAD_POR_DEFECTO,
   RAMA_AUTOMOTOR_EQUIDAD_POR_DEFECTO,
   type AmbienteAtm,
   type AmbienteEquidad,
   type AmbienteMercantil,
+  type AmbienteRivadavia,
   type AmbienteRus,
   type EstadoConexionGoogle,
   type EstadoDeMeta,
@@ -153,6 +155,24 @@ interface ConfigRus {
 }
 
 /**
+ * La cuenta de la «API Broker» de Seguros Rivadavia. Como la de RUS, vive en cada computadora (Rivadavia
+ * no restringe por IP) y viaja a las demás como el ajuste compartido `rivadaviaApi`. Son las credenciales
+ * de la integración que dio Rivadavia (usuario, contraseña, client_id y client_secret del SSO) más el
+ * número de productor y su clave personal, que Rivadavia pide en cada cotización y consulta (ver la nota
+ * en shared/tipos.ts).
+ */
+interface ConfigRivadavia {
+  ambiente: AmbienteRivadavia
+  usuario: string
+  clave: string
+  clientId: string
+  clientSecret: string
+  productor: string
+  claveProductor: string
+  actualizadoEn: string
+}
+
+/**
  * La clave de Anthropic del asistente con IA. La carga el superadministrador una vez y viaja al resto de
  * las computadoras como el ajuste compartido `iaAnthropic` (cifrado en el VPS), igual que la app de Meta.
  * No sale nunca del proceso principal: la pantalla sólo ve si está y sus últimos 4 caracteres.
@@ -172,6 +192,7 @@ interface Config {
   mercantil?: ConfigMercantil
   equidad?: ConfigEquidad
   rus?: ConfigRus
+  rivadavia?: ConfigRivadavia
   asistente?: ConfigAsistente
   /** La marca configurable (ver `shared/marca.ts`). Cruda: se limpia con `normalizarMarca` al leerla. */
   marca?: unknown
@@ -1026,6 +1047,169 @@ export function adoptarRus(valor: unknown): boolean {
   if (!r.usuario || !r.clave || !r.apiKey || !/^\d{1,10}$/.test(r.productor)) return false
   const config = leerConfig()
   config.rus = { ...r, actualizadoEn: new Date().toISOString() }
+  escribirConfig(config)
+  return true
+}
+
+// ---------------------------------------------------------------------------
+// Seguros Rivadavia: la cuenta de su API Broker (ver la nota de `ConfigRivadavia`).
+// ---------------------------------------------------------------------------
+
+export interface CredencialesRivadavia {
+  ambiente: AmbienteRivadavia
+  usuario: string
+  clave: string
+  clientId: string
+  clientSecret: string
+  /** El número de productor (PAS): hasta 5 números. */
+  productor: string
+  /** La clave personal de ese productor. */
+  claveProductor: string
+}
+
+/** Rivadavia acepta un número de productor de 1 a 5 números (`nroProductor` en su API). */
+export const PATRON_PRODUCTOR_RIVADAVIA = /^\d{1,5}$/
+
+function ambienteRivadavia(valor: unknown): AmbienteRivadavia {
+  return typeof valor === 'string' && (AMBIENTES_RIVADAVIA as readonly string[]).includes(valor) ? (valor as AmbienteRivadavia) : 'produccion'
+}
+
+function completaRivadavia(r: ConfigRivadavia | undefined): r is ConfigRivadavia {
+  return Boolean(r?.usuario && r.clave && r.clientId && r.clientSecret && r.productor && r.claveProductor)
+}
+
+/** Lo que se puede mostrar de la cuenta de Rivadavia: nada de las contraseñas; del client_secret, el final. */
+export function cuentaRivadaviaVisible(): {
+  configurada: boolean
+  ambiente: AmbienteRivadavia
+  usuario: string
+  clientId: string
+  finDeClientSecret: string
+  productor: string
+  tieneClaveProductor: boolean
+  actualizadoEn: string | null
+} {
+  const r = leerConfig().rivadavia
+  return {
+    configurada: completaRivadavia(r),
+    ambiente: ambienteRivadavia(r?.ambiente),
+    usuario: r?.usuario ?? '',
+    clientId: r?.clientId ?? '',
+    finDeClientSecret: r?.clientSecret ? r.clientSecret.slice(-4) : '',
+    productor: r?.productor ?? '',
+    tieneClaveProductor: Boolean(r?.claveProductor),
+    actualizadoEn: r?.actualizadoEn ?? null,
+  }
+}
+
+/** La cuenta completa, sólo para el proceso principal. Null si no está cargada entera. */
+export function credencialesRivadavia(): CredencialesRivadavia | null {
+  const r = leerConfig().rivadavia
+  if (!completaRivadavia(r)) return null
+  return {
+    ambiente: ambienteRivadavia(r.ambiente),
+    usuario: r.usuario,
+    clave: r.clave,
+    clientId: r.clientId,
+    clientSecret: r.clientSecret,
+    productor: r.productor,
+    claveProductor: r.claveProductor,
+  }
+}
+
+/** Lo mismo que hacen `guardarRivadavia` y `adoptarRivadavia`: si no, la huella del ajuste compartido no cerraría nunca. */
+function normalizarRivadavia(ambiente: unknown, textos: Omit<CredencialesRivadavia, 'ambiente'>): Omit<ConfigRivadavia, 'actualizadoEn'> {
+  return {
+    ambiente: ambienteRivadavia(ambiente),
+    usuario: textos.usuario.trim(),
+    clave: textos.clave.trim(),
+    clientId: textos.clientId.trim(),
+    clientSecret: textos.clientSecret.trim(),
+    productor: textos.productor.replace(/\s/g, ''),
+    claveProductor: textos.claveProductor.trim(),
+  }
+}
+
+export function guardarRivadavia(datos: unknown): void {
+  const d = objeto(datos, 'Los datos de la cuenta de Rivadavia')
+  const usuario = texto(d.usuario, 'El usuario de la API de Rivadavia', 1, 120).trim()
+  const config = leerConfig()
+  const anterior = config.rivadavia
+  const escrito = (campo: unknown) => (typeof campo === 'string' ? campo.trim() : '')
+  if (typeof d.ambiente !== 'string' || !(AMBIENTES_RIVADAVIA as readonly string[]).includes(d.ambiente)) {
+    throw new ErrorDeNegocio('Elegí el ambiente de Rivadavia: producción o test.')
+  }
+  // Las credenciales de un ambiente no sirven en el otro: al cambiarlo, los secretos se escriben de nuevo.
+  const mismoAmbiente = !anterior || anterior.ambiente === d.ambiente
+  const mismoUsuario = Boolean(anterior?.usuario) && anterior?.usuario === usuario
+  const guardada = (campo: 'clave' | 'clientSecret', alcanza: boolean) => (alcanza ? (anterior?.[campo] ?? '') : '')
+
+  const clave = escrito(d.clave) || guardada('clave', mismoAmbiente && mismoUsuario)
+  if (!clave) {
+    throw new ErrorDeNegocio(
+      anterior?.clave ? 'Cambiaste el usuario o el ambiente de Rivadavia: escribí también la contraseña de la API.' : 'Falta la contraseña de la API de Rivadavia.',
+    )
+  }
+  const clientId = escrito(d.clientId)
+  if (!clientId || /\s/.test(clientId) || clientId.length > 120) {
+    throw new ErrorDeNegocio('Falta el client_id de Rivadavia (una tira corta de letras y números, sin espacios, distinta en test y en producción).')
+  }
+  const clientSecret = escrito(d.clientSecret) || guardada('clientSecret', mismoAmbiente && anterior?.clientId === clientId)
+  if (!clientSecret) throw new ErrorDeNegocio('Falta el client_secret de Rivadavia (va junto con el client_id; cambia con el ambiente).')
+  if (/\s/.test(clientSecret) || clientSecret.length > 200) throw new ErrorDeNegocio('El client_secret de Rivadavia no es válido: es una tira de letras y números, sin espacios.')
+
+  const productor = typeof d.productor === 'string' ? d.productor.replace(/\s/g, '') : ''
+  if (!PATRON_PRODUCTOR_RIVADAVIA.test(productor)) {
+    throw new ErrorDeNegocio('Falta el número de productor de Rivadavia: es numérico (hasta 5 números) y Rivadavia lo pide en cada cotización.')
+  }
+  // La clave personal es del productor: cambiando de productor hay que escribirla de nuevo.
+  const claveProductor = escrito(d.claveProductor) || (anterior?.productor === productor ? (anterior.claveProductor ?? '') : '')
+  if (!claveProductor) throw new ErrorDeNegocio('Falta la clave personal del productor de Rivadavia (la contraseña de ese número de PAS).')
+  if (claveProductor.length > 10) throw new ErrorDeNegocio('La clave personal del productor de Rivadavia tiene como máximo 10 caracteres.')
+
+  escribirConfig({
+    ...config,
+    rivadavia: { ...normalizarRivadavia(d.ambiente, { usuario, clave, clientId, clientSecret, productor, claveProductor }), actualizadoEn: new Date().toISOString() },
+  })
+}
+
+/** Saca la cuenta de Rivadavia de esta computadora. */
+export function borrarRivadavia(): void {
+  const config = leerConfig()
+  delete config.rivadavia
+  escribirConfig(config)
+}
+
+/** Lo que viaja de la cuenta de Rivadavia: siempre las siete claves, en este orden y como texto, por la huella. */
+export function valorCompartidoDeRivadavia(): CredencialesRivadavia | null {
+  const r = credencialesRivadavia()
+  if (!r) return null
+  return {
+    ambiente: r.ambiente,
+    usuario: r.usuario,
+    clave: r.clave,
+    clientId: r.clientId,
+    clientSecret: r.clientSecret,
+    productor: r.productor,
+    claveProductor: r.claveProductor,
+  }
+}
+
+export function adoptarRivadavia(valor: unknown): boolean {
+  if (!valor || typeof valor !== 'object') return false
+  const v = valor as Record<string, unknown>
+  const textoDe = (campo: unknown) => (typeof campo === 'string' ? campo : '')
+  const r = normalizarRivadavia(v.ambiente, {
+    usuario: textoDe(v.usuario),
+    clave: textoDe(v.clave),
+    clientId: textoDe(v.clientId),
+    clientSecret: textoDe(v.clientSecret),
+    productor: textoDe(v.productor),
+    claveProductor: textoDe(v.claveProductor),
+  })
+  if (!completaRivadavia({ ...r, actualizadoEn: '' }) || !PATRON_PRODUCTOR_RIVADAVIA.test(r.productor)) return false
+  const config = leerConfig()
+  config.rivadavia = { ...r, actualizadoEn: new Date().toISOString() }
   escribirConfig(config)
   return true
 }

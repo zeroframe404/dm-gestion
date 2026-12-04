@@ -185,6 +185,8 @@ export interface ApiDm {
     darDeBaja: Remota<'polizas:darDeBaja'>
     guardarPdf: Remota<'polizas:guardarPdf'>
     imprimir: Remota<'polizas:imprimir'>
+    documentosDeCompania: Remota<'polizas:documentosDeCompania'>
+    bajarDocumentoDeCompania: Remota<'polizas:bajarDocumentoDeCompania'>
     adjuntos: Remota<'polizas:adjuntos'>
     adjuntarArchivos: Remota<'polizas:adjuntarArchivos'>
     adjuntar: Remota<'polizas:adjuntar'>
@@ -486,6 +488,13 @@ export interface ApiDm {
     borrarCredenciales: Remota<'rus:borrarCredenciales'>
     traerDelServidor: Remota<'rus:traerDelServidor'>
     probar: Remota<'rus:probar'>
+  }
+  rivadavia: {
+    estado: Remota<'rivadavia:estado'>
+    guardarCredenciales: Remota<'rivadavia:guardarCredenciales'>
+    borrarCredenciales: Remota<'rivadavia:borrarCredenciales'>
+    traerDelServidor: Remota<'rivadavia:traerDelServidor'>
+    probar: Remota<'rivadavia:probar'>
   }
   multicotizador: {
     aseguradoras: Remota<'multicotizador:aseguradoras'>

@@ -5498,6 +5498,60 @@ export interface ImpresionGaleno {
 }
 
 // ---------------------------------------------------------------------------
+// Documentos de la compañía: la póliza y la cuponera de pago, bajadas de la propia aseguradora
+// ---------------------------------------------------------------------------
+
+export const DOCUMENTOS_DE_COMPANIA = ['POLIZA', 'CUPONERA'] as const
+export type DocumentoDeCompania = (typeof DOCUMENTOS_DE_COMPANIA)[number]
+
+export const NOMBRE_DOCUMENTO_DE_COMPANIA: Record<DocumentoDeCompania, string> = {
+  POLIZA: 'Póliza',
+  CUPONERA: 'Cuponera de pago',
+}
+
+/**
+ * Qué se le puede pedir a cada aseguradora, según lo que su API documenta (no todas lo tienen):
+ *  - ATM: `AUTOS_Reportes` da la póliza (POL) y la cuponera (CUPONERA).
+ *  - La Equidad: sólo `ImprimirCuponeraPoliza`; su API no imprime la póliza emitida.
+ *  - Galeno: «Imprimir Documentos» da la póliza; no tiene cuponera.
+ *  - Seguros Rivadavia: `poliza_pdf` da la póliza completa y los recibos de pago (Pago Fácil / Bapro).
+ *  - Mercantil Andina y las demás: sus integraciones no traen nada de esto.
+ */
+export const DOCUMENTOS_POR_COMPANIA: Record<string, DocumentoDeCompania[]> = {
+  ATM: ['POLIZA', 'CUPONERA'],
+  EQUIDAD: ['CUPONERA'],
+  GALENO: ['POLIZA'],
+  RIVADAVIA: ['POLIZA', 'CUPONERA'],
+}
+
+/** Lo que la pantalla de una póliza necesita para ofrecer (o no) la descarga. */
+export interface DocumentosDeCompaniaDePoliza {
+  /** La compañía tal como la nombra la API («ATM», «EQUIDAD»…), o null si ninguna tiene este servicio. */
+  aseguradora: string | null
+  /** El nombre para mostrar de la compañía de la póliza (el que escribió la agencia). */
+  compania: string | null
+  documentos: DocumentoDeCompania[]
+  /** Galeno pide la rama de la póliza y no hay de dónde sacarla sola; se sugiere la de automotores. */
+  pideRama: boolean
+  /** Por qué no se ofrece nada, escrito para mostrar (sin compañía, compañía sin servicio…). */
+  motivo: string | null
+}
+
+export interface PedidoDeDocumentoDeCompania {
+  polizaId: number
+  documento: DocumentoDeCompania
+  /** La cuponera trae los cupones hasta esta fecha (aaaa-mm-dd); sin fecha, lo que decida la compañía (ATM: 3 meses). */
+  hasta?: string | null
+  /** Sólo Galeno: el código de rama de la póliza. */
+  rama?: string | null
+}
+
+export interface DocumentoDeCompaniaBajado {
+  ruta: string
+  nombre: string
+}
+
+// ---------------------------------------------------------------------------
 // ATM Seguros — cotización por su web service (SOAP) y sus listas (REST + tablas por FTP)
 //
 // A diferencia de Galeno, ATM no exige que los pedidos salgan de la IP del VPS: cada computadora le
@@ -5909,6 +5963,71 @@ export interface PruebaDeRus {
   vigencias: string[]
   /** Cuántas marcas de autos devolvió su catálogo (0 si no se pudo). */
   marcas: number
+}
+
+// ---------------------------------------------------------------------------
+// Seguros Rivadavia — su «API Broker» (API Portal de Rivadavia): token por SSO, consultas y cotización
+//
+// Como RUS, Mercantil y Equidad, no exige que los pedidos salgan de una IP dada de alta: cada computadora
+// le habla directo con la cuenta que se carga una vez en API Aseguradoras → Rivadavia y viaja a las demás
+// como el ajuste compartido `rivadaviaApi`. Cotiza autos desde el multicotizador y baja el PDF de la
+// póliza; no emite (la API tiene `alta_poliza` y queda para una fase siguiente).
+//
+// La cuenta son DOS cosas que da Rivadavia por separado:
+// - Las credenciales de la API (las mismas para toda la agencia): usuario, contraseña, client_id y
+//   client_secret, con que se pide el token al SSO de Rivadavia (OAuth2, grant_type=password).
+// - El número de productor (PAS) y su clave personal: Rivadavia los pide como campos en cada cotización,
+//   consulta de cartera y pedido de PDF.
+// ---------------------------------------------------------------------------
+
+export const AMBIENTES_RIVADAVIA = ['produccion', 'test'] as const
+export type AmbienteRivadavia = (typeof AMBIENTES_RIVADAVIA)[number]
+
+export const NOMBRE_AMBIENTE_RIVADAVIA: Record<AmbienteRivadavia, string> = {
+  produccion: 'Producción (apibrokers.apps.segurosrivadavia.com)',
+  test: 'Test / pruebas (apibrokerstest.apps.segurosrivadavia.com)',
+}
+
+/** Lo que se carga en API Aseguradoras → Rivadavia. Los secretos vacíos conservan los que ya estaban. */
+export interface DatosDeRivadavia {
+  ambiente: AmbienteRivadavia
+  /** El usuario de la API (el que dio Rivadavia para la integración). */
+  usuario: string
+  clave: string
+  /** El client_id del SSO para ese ambiente. */
+  clientId: string
+  /** El client_secret del SSO para ese ambiente. */
+  clientSecret: string
+  /** El número de productor (PAS) con que se opera: hasta 5 números. */
+  productor: string
+  /** La clave personal (contraseña) de ese número de productor. */
+  claveProductor: string
+}
+
+/** Cómo está la cuenta de Rivadavia en esta computadora. Nunca trae las contraseñas ni el client_secret. */
+export interface EstadoDeRivadavia {
+  configurada: boolean
+  ambiente: AmbienteRivadavia
+  usuario: string
+  clientId: string
+  /** Los últimos cuatro caracteres del client_secret cargado, para reconocerlo. Vacío si no hay. */
+  finDeClientSecret: string
+  productor: string
+  /** true si la clave del productor está cargada (nunca se muestra). */
+  tieneClaveProductor: boolean
+  actualizadoEn: string | null
+  /** Cómo está la cuenta en el servidor (el ajuste compartido `rivadaviaApi`), o null si no se pudo saber. */
+  compartido: EstadoDeAjusteCompartido | null
+}
+
+/** El resultado de «Probar conexión»: el token, los planes vigentes y el código de tarifa del productor. */
+export interface PruebaDeRivadavia {
+  ok: boolean
+  detalle: string
+  /** Hasta cuándo vale el token que se consiguió (ISO), o null si Rivadavia no lo dijo. */
+  tokenVenceEn: string | null
+  /** Cuántos planes vigentes devolvió (0 si no se pudo). */
+  planes: number
 }
 
 export type CategoriaDeArchivo = 'imagenes' | 'pdf' | 'excel' | 'word' | 'otros'

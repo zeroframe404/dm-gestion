@@ -24,6 +24,8 @@
 //                  aplicación, usuario de servicio, productor, rama y empresa)
 //   rusApi         cuenta de la API v2 de Río Uruguay Seguros (usuario,        administrador o superadmin
 //                  contraseña, API-Key, productor, solicitante y ambiente)
+//   rivadaviaApi   cuenta de la API Broker de Seguros Rivadavia (usuario,     administrador o superadmin
+//                  contraseña, client_id/secret, productor, su clave, ambiente)
 //   companias      días de cobertura, comisión, renovación y plantilla         administrador o superadmin
 //   ticket         dirección y teléfono del encabezado de cada sucursal        cualquiera, la de SU sucursal
 //   iaAnthropic    la clave de Anthropic del asistente con IA                  superadministrador
@@ -33,7 +35,7 @@
 //
 // La cuenta de Galeno (`galenoApi`) también vive en el servidor, pero NO está en esta lista: Galeno sólo
 // acepta pedidos desde la IP del VPS, así que ninguna computadora se la guarda (ver servicios/galeno.ts).
-// Las de ATM, Mercantil, Equidad y RUS sí se adoptan en cada una, porque no tienen esa restricción y cada PC les habla directo.
+// Las de ATM, Mercantil, Equidad, RUS y Rivadavia sí se adoptan en cada una, porque no tienen esa restricción y cada PC les habla directo.
 //
 // El recorte por rol NO se hace acá: se hace en ipc.ts, que es donde se sabe quién llamó. Este archivo
 // sólo sabe llevar y traer.
@@ -57,6 +59,7 @@ import {
   adoptarAsistente,
   adoptarAtm,
   adoptarEquidad,
+  adoptarRivadavia,
   adoptarRus,
   adoptarGoogle,
   adoptarMercantil,
@@ -64,6 +67,7 @@ import {
   valorCompartidoDeAtm,
   valorCompartidoDelAsistente,
   valorCompartidoDeEquidad,
+  valorCompartidoDeRivadavia,
   valorCompartidoDeRus,
   valorCompartidoDeGoogle,
   valorCompartidoDeMercantil,
@@ -135,6 +139,13 @@ const RUS: AjusteCompartido = {
   adoptar: adoptarRus,
 }
 
+const RIVADAVIA: AjusteCompartido = {
+  clave: 'rivadaviaApi',
+  nombre: 'la cuenta de Rivadavia',
+  valorLocal: valorCompartidoDeRivadavia,
+  adoptar: adoptarRivadavia,
+}
+
 const COMPANIAS: AjusteCompartido = {
   clave: 'companias',
   nombre: 'el catálogo de compañías',
@@ -171,7 +182,7 @@ const CATALOGOS: AjusteCompartido = {
 }
 
 /** Los que se adoptan solos al arrancar, en el orden en que se piden. */
-const TODOS = [GOOGLE, META, ATM, MERCANTIL, EQUIDAD, RUS, COMPANIAS, TICKET, ASISTENTE, MARCA, CATALOGOS]
+const TODOS = [GOOGLE, META, ATM, MERCANTIL, EQUIDAD, RUS, RIVADAVIA, COMPANIAS, TICKET, ASISTENTE, MARCA, CATALOGOS]
 
 /** Lo que se devuelve cuando ni siquiera hay puente: en desarrollo, o sin VPS configurado. */
 const SIN_SERVIDOR: EstadoDeAjusteCompartido = {
@@ -392,6 +403,10 @@ export const estadoCompartidoDeRus = (): Promise<EstadoDeAjusteCompartido> => es
 export const borrarRusDelVps = (): Promise<void> => borrarDelVps(RUS)
 /** Lo mismo para API Aseguradoras → RUS. */
 export const traerRusDelVps = (): Promise<ResultadoDeAdopcion> => adoptarDelVps(RUS, { pisarLoLocal: true })
+export const estadoCompartidoDeRivadavia = (): Promise<EstadoDeAjusteCompartido> => estadoDe(RIVADAVIA)
+export const borrarRivadaviaDelVps = (): Promise<void> => borrarDelVps(RIVADAVIA)
+/** Lo mismo para API Aseguradoras → Rivadavia. */
+export const traerRivadaviaDelVps = (): Promise<ResultadoDeAdopcion> => adoptarDelVps(RIVADAVIA, { pisarLoLocal: true })
 
 export const borrarAsistenteDelVps = (): Promise<void> => borrarDelVps(ASISTENTE)
 /** El botón «Traer del servidor» del asistente: lo apretó alguien, así que sí pisa lo local. */
@@ -482,7 +497,7 @@ function identidadDeSucursal(nombre: string): string {
  * motivo vuelve igual, para la pantalla que quiera mostrarlo.
  */
 export async function publicarSinRomper(
-  cual: 'companias' | 'google' | 'meta' | 'atmApi' | 'mercantilApi' | 'equidadApi' | 'rusApi' | 'iaAnthropic' | 'marca' | 'catalogos',
+  cual: 'companias' | 'google' | 'meta' | 'atmApi' | 'mercantilApi' | 'equidadApi' | 'rusApi' | 'rivadaviaApi' | 'iaAnthropic' | 'marca' | 'catalogos',
   quien: string | null,
 ): Promise<EstadoDeAjusteCompartido> {
   const ajuste = {
@@ -493,6 +508,7 @@ export async function publicarSinRomper(
     mercantilApi: MERCANTIL,
     equidadApi: EQUIDAD,
     rusApi: RUS,
+    rivadaviaApi: RIVADAVIA,
     iaAnthropic: ASISTENTE,
     marca: MARCA,
     catalogos: CATALOGOS,
