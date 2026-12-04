@@ -43,6 +43,7 @@ import type { SolicitudResuelta } from '../multicotizador/aseguradora'
 import { codigoPostalDeCuatro } from '../multicotizador/equivalencias'
 import { aseguradorasRegistradas } from '../multicotizador/registro'
 import { ErrorDeNegocio } from './errores'
+import { anotarCotizacion, type AutorDeCotizacion } from './registroDeCotizaciones'
 import { sinComisiones } from './galeno'
 import { booleano, objeto, texto } from './validacion'
 
@@ -240,7 +241,7 @@ function conTiempoMaximo<T>(promesa: Promise<T>, nombre: string): Promise<T> {
  * un resultado con estado ERROR, así la pantalla la muestra en su tarjeta y sigue con las demás. Lo
  * único que sí tira es una solicitud mal armada, que es un error de la pantalla y no de la compañía.
  */
-export async function cotizarEnAseguradora(pedido: unknown, veNumerosDeLaAgencia: boolean): Promise<ResultadoDeAseguradora> {
+export async function cotizarEnAseguradora(pedido: unknown, veNumerosDeLaAgencia: boolean, autor: AutorDeCotizacion | null = null): Promise<ResultadoDeAseguradora> {
   const p = objeto(pedido, 'El pedido de cotización')
   const solicitud = validarSolicitud(p.solicitud)
   const elegidos = validarElegidos(p.elegidos)
@@ -278,7 +279,10 @@ export async function cotizarEnAseguradora(pedido: unknown, veNumerosDeLaAgencia
               : cobertura.emision,
         }))
     const detalleTecnico = cotizacion.detalleTecnico === undefined || veNumerosDeLaAgencia ? cotizacion.detalleTecnico : sinComisiones(cotizacion.detalleTecnico)
-    return { aseguradora: aseguradora.id, nombre: aseguradora.nombre, ...cotizacion, coberturas, detalleTecnico, duracionMs: Date.now() - inicio }
+    const resultado: ResultadoDeAseguradora = { aseguradora: aseguradora.id, nombre: aseguradora.nombre, ...cotizacion, coberturas, detalleTecnico, duracionMs: Date.now() - inicio }
+    // Queda anotada: es de donde sale el listado «Cotizaciones» de las compañías cuya API no lo da.
+    anotarCotizacion(resultado, solicitud, autor)
+    return resultado
   } catch (error) {
     return {
       ...base,

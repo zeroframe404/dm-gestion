@@ -6,6 +6,8 @@
 //   - la tiene, pero no está configurada en API Aseguradoras;
 //   - la tiene configurada, pero su API no ofrece ese listado (ATM sólo busca pólizas de a un DNI);
 //   - la API falló al pedirlo.
+// Las cotizaciones además salen del registro de lo que se cotizó en el propio Multicotizador (ver
+// registroDeCotizaciones.ts): es lo que hace que el listado de una compañía sin ese listado esté completo.
 // Cada fila del respaldo lleva `origen: 'VPS'` y el motivo, que la pantalla muestra en el ícono de
 // advertencia. Los planes no tienen respaldo: la base no guarda los planes de las compañías.
 //
@@ -28,6 +30,7 @@ import type { CotizadorDeAseguradora } from '../multicotizador/aseguradora'
 import { aseguradorasRegistradas } from '../multicotizador/registro'
 import { ErrorDeNegocio } from './errores'
 import { listarPolizas } from './polizas'
+import { cotizacionesRegistradas } from './registroDeCotizaciones'
 import { objeto } from './validacion'
 
 /** Más que esto y la API de la compañía se da por caída: se cae al respaldo. */
@@ -138,6 +141,11 @@ async function listar<T extends { tipo: TipoDeVehiculo | null; origen: 'API' | '
    * de antes), salvo las filas que la API ya trajo: se reconocen por esta clave. Null = no se puede reconocer, se muestra.
    */
   claveParaNoRepetir?: (fila: { patente?: string; fecha?: string }) => string | null
+  /**
+   * Lo que el propio Multicotizador dejó anotado (no es de otro módulo: no depende de `deLaBase`). Sólo
+   * entra en las compañías que NO contestaron por su API: de las otras ya está todo en su listado.
+   */
+  delRegistro?: () => Promise<Array<Omit<T, 'origen' | 'aseguradora' | 'nombreAseguradora' | 'motivoVps'> & { compania: string; idAseguradora: string }>>
 }): Promise<ListadoDelMulticotizador<T>> {
   const { filtros } = opciones
   const registradas = aseguradorasRegistradas()
@@ -174,6 +182,26 @@ async function listar<T extends { tipo: TipoDeVehiculo | null; origen: 'API' | '
 
   const deLaBase = opciones.deLaBase()
   const sinApi = new Map<string, ListadoDeUnaCompania<T>>()
+  for (const fila of delTipo((await opciones.delRegistro?.()) ?? [], filtros.tipo)) {
+    const { compania, idAseguradora, ...resto } = fila
+    const porId = registradas.findIndex((aseguradora) => aseguradora.id === idAseguradora)
+    const destino = porCompania[porId >= 0 ? porId : aseguradoraDeLaBase(compania, registradas)]
+    // Una compañía que ya no está en el multicotizador: lo anotado igual se muestra, con su nombre.
+    if (!destino) {
+      const nombre = compania.trim() || 'Sin compañía'
+      const clave = normalizarTexto(nombre)
+      let grupo = sinApi.get(clave)
+      if (!grupo) {
+        const motivo = `${nombre} no tiene una API conectada a este programa.`
+        grupo = { filas: [], fuente: { aseguradora: nombre, nombre, origen: 'VPS', motivoVps: motivo, error: null, filas: 0 } }
+        sinApi.set(clave, grupo)
+      }
+      grupo.filas.push({ ...resto, origen: 'VPS', aseguradora: nombre, nombreAseguradora: nombre, motivoVps: grupo.fuente.motivoVps } as unknown as T)
+      continue
+    }
+    if (destino.fuente.origen === 'API') continue
+    destino.filas.push({ ...resto, origen: 'VPS', aseguradora: destino.fuente.aseguradora, nombreAseguradora: destino.fuente.nombre, motivoVps: destino.motivo } as unknown as T)
+  }
   for (const fila of delTipo(deLaBase ?? [], filtros.tipo)) {
     const { compania, ...resto } = fila
     const indice = aseguradoraDeLaBase(compania, registradas)
@@ -325,6 +353,7 @@ export async function cotizacionesDelMulticotizador(valor: unknown, puedeVerPres
     queLista: 'cotizaciones',
     deLaApi: (aseguradora) => aseguradora.cotizaciones,
     deLaBase: () => (puedeVerPresupuestos ? cotizacionesDeLaBase(filtros) : null),
+    delRegistro: () => cotizacionesRegistradas(filtros),
     sinPermisoParaLaBase: 'Lo de la base no se muestra porque no tenés permiso para ver Presupuestos.',
     ordenar: (a, b) => b.fecha.localeCompare(a.fecha) || a.nombreAseguradora.localeCompare(b.nombreAseguradora, 'es'),
     claveParaNoRepetir: (fila) => {

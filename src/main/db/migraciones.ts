@@ -2132,6 +2132,33 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX IF NOT EXISTS idx_rechazos_cuota_fila ON rechazos_debito (cuota_fila_id);
     `,
   },
+  {
+    version: 42,
+    descripcion: 'Multicotizador: el registro de cada cotización hecha, para el listado de las compañías sin API',
+    // Lo que se cotiza no quedaba en ningún lado salvo que se guardara como presupuesto. Esta tabla es
+    // la copia de ESTA computadora; `subida` dice si ya llegó al VPS (ver registroDeCotizaciones.ts).
+    sql: `
+      CREATE TABLE IF NOT EXISTS cotizaciones_hechas (
+        id TEXT PRIMARY KEY,
+        aseguradora TEXT NOT NULL,
+        compania TEXT NOT NULL,
+        tipo TEXT NOT NULL,
+        hecha_en TEXT NOT NULL,
+        tomador TEXT NOT NULL DEFAULT '',
+        vehiculo TEXT NOT NULL DEFAULT '',
+        patente TEXT NOT NULL DEFAULT '',
+        suma_asegurada REAL,
+        coberturas INTEGER NOT NULL DEFAULT 0,
+        cobertura TEXT NOT NULL DEFAULT '',
+        premio REAL,
+        hecha_por TEXT NOT NULL DEFAULT '',
+        sucursal TEXT NOT NULL DEFAULT '',
+        subida INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_cotizaciones_hechas_fecha ON cotizaciones_hechas (hecha_en);
+      CREATE INDEX IF NOT EXISTS idx_cotizaciones_hechas_subida ON cotizaciones_hechas (subida);
+    `,
+  },
 ]
 
 export function ejecutarMigraciones(db: Database): void {

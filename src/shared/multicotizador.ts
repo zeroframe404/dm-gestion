@@ -925,7 +925,7 @@ export function avisoDeOrigenVps(nombreAseguradora: string, motivo: string | nul
   return [
     `Este dato no viene de la API de ${nombreAseguradora}: sale de la base de datos del VPS de la agencia.`,
     motivo ?? '',
-    'Es lo que se cargó en el programa (la planilla, el alta de la póliza o el presupuesto), no lo que la compañía tiene registrado, así que puede estar incompleto o desactualizado.',
+    'Es lo que se cargó en el programa (la planilla, el alta de la póliza, el presupuesto o lo cotizado en el Multicotizador), no lo que la compañía tiene registrado, así que puede estar incompleto o desactualizado.',
   ]
     .filter(Boolean)
     .join(' ')

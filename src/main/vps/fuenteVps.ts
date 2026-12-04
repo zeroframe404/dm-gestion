@@ -396,6 +396,26 @@ export interface BajadaDelMaestroVps {
   vehiculos: VehiculoDelMaestroVps[]
 }
 
+/** Una cotización hecha en el Multicotizador, como la guarda el VPS. */
+export interface CotizacionRegistradaVps {
+  id: string
+  aseguradora: string
+  compania: string
+  tipo: string
+  /** ISO 8601. */
+  hechaEn: string
+  tomador: string
+  vehiculo: string
+  patente: string
+  sumaAsegurada: number | null
+  /** Cuántas coberturas devolvió la compañía, y la más barata de ellas. */
+  coberturas: number
+  cobertura: string
+  premio: number | null
+  hechaPor: string
+  sucursal: string
+}
+
 export class FuenteVps implements FuenteHoja, AlmacenDeAdjuntos {
   private readonly urlBase: string
   private readonly token: string
@@ -841,6 +861,27 @@ export class FuenteVps implements FuenteHoja, AlmacenDeAdjuntos {
 
   async borrarAjuste(clave: string): Promise<void> {
     await this.pedir(`borrar el ajuste «${clave}»`, 'POST', `/api/dmg/ajustes/${encodeURIComponent(clave)}/borrar`, {})
+  }
+
+  // --- Registro de cotizaciones del Multicotizador ---------------------------
+  //
+  // Cada computadora anota lo que cotiza y todas leen lo mismo (ver registroDeCotizaciones.ts).
+
+  /** Idempotente: el id lo pone esta computadora, repetirlo no duplica. */
+  async registrarCotizaciones(cotizaciones: CotizacionRegistradaVps[]): Promise<void> {
+    await this.pedir('registrar las cotizaciones', 'POST', '/api/dmg/cotizaciones', { cotizaciones }, { reintentarSinRespuesta: false })
+  }
+
+  /** Las cotizaciones hechas entre dos instantes ISO, de todas las computadoras. */
+  async listarCotizaciones(desde: string, hasta: string): Promise<CotizacionRegistradaVps[]> {
+    const datos = (await this.pedir(
+      'leer las cotizaciones registradas',
+      'GET',
+      `/api/dmg/cotizaciones?desde=${encodeURIComponent(desde)}&hasta=${encodeURIComponent(hasta)}`,
+      undefined,
+      { reintentarSinRespuesta: false },
+    )) as { cotizaciones?: CotizacionRegistradaVps[] }
+    return Array.isArray(datos?.cotizaciones) ? datos.cotizaciones : []
   }
 
   // --- Catálogo maestro de vehículos -----------------------------------------
