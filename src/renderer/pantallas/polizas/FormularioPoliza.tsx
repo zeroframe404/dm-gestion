@@ -35,6 +35,7 @@ import { Icono } from '../../componentes/Icono'
 import { SelectorDeVehiculo } from '../../componentes/SelectorDeVehiculo'
 import { AdjuntosDePoliza } from './AdjuntosDePoliza'
 import { Alerta, AreaTexto, Boton, Campo, Cargando, cx, Dialogo, Etiqueta, Selector } from '../../componentes/ui'
+import { DialogoDocumentosDeCompania } from './DialogoDocumentosDeCompania'
 import { Glow, InsigniaDePresencia, useFichaEnVivo } from '../../componentes/Presencia'
 import { useNavegacion } from '../../contexto/Navegacion'
 import { usePermisos, usePuedeEditar } from '../../contexto/Permisos'
@@ -123,6 +124,7 @@ export function FormularioPoliza({ polizaId, clienteIdInicial, alCerrar, alGuard
   const enEdicion = polizaId !== null
 
   const [catalogos, setCatalogos] = useState<CatalogosDePoliza | null>(null)
+  const [documentosAbiertos, setDocumentosAbiertos] = useState(false)
   const [poliza, setPoliza] = useState<PolizaDeCliente | null>(null)
   const [campos, setCampos] = useState<CamposPoliza>(CAMPOS_VACIOS)
   const [cliente, setCliente] = useState<ClienteElegido | null>(null)
@@ -475,6 +477,9 @@ export function FormularioPoliza({ polizaId, clienteIdInicial, alCerrar, alGuard
               </Boton>
               <Boton icono="impresora" onClick={() => void imprimir(polizaId)} disabled={guardando} title="Imprime la póliza completa en la impresora de documentos">
                 Imprimir
+              </Boton>
+              <Boton icono="descargar" onClick={() => setDocumentosAbiertos(true)} disabled={guardando} title="Baja de la compañía el PDF de la póliza y la cuponera de pago">
+                De la compañía
               </Boton>
             </>
           )}
@@ -915,6 +920,10 @@ export function FormularioPoliza({ polizaId, clienteIdInicial, alCerrar, alGuard
             setError(mensaje)
           }}
         />
+      )}
+
+      {enEdicion && polizaId !== null && (
+        <DialogoDocumentosDeCompania polizaId={polizaId} abierto={documentosAbiertos} alCerrar={() => setDocumentosAbiertos(false)} />
       )}
 
       <Dialogo

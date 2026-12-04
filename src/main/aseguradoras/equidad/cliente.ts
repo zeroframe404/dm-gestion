@@ -52,6 +52,8 @@ export const SERVICIOS_EQUIDAD = {
   cotizarConNuevosPorcentajes: `${PAQUETE_GLM}.emision.automotores.awscotizarconnuevosporcentajes`,
   obtenerCotizacion: `${PAQUETE_GLM}.cotizacion.awsobtenercotizacion`,
   imprimirCotizacion: `${PAQUETE_GLM}.cotizacion.awsimprimircotizacion`,
+  /** El PDF con la cuponera de una póliza (ImprimirCuponeraPoliza; GET, devuelve `application/octet-stream`). */
+  imprimirCuponeraPoliza: `${PAQUETE_GLM}.emision.awsimprimircuponerapoliza`,
   listarCotizaciones: `${PAQUETE_GLM}.cotizacion.awslistarcotizaciones`,
   /** Si una patente tiene póliza vigente y de quién (Cartera → Asegurados la usa para confirmar clientes). */
   vehiculoVigente: `${PAQUETE_GLM}.emision.automotores.awsvehiculovigente`,
@@ -228,6 +230,8 @@ export interface ClienteEquidad {
   sesion(): Promise<SesionDeEquidad>
   /** GET al servicio con esos parámetros, en ese orden; devuelve el JSON. */
   get<T>(servicio: ServicioEquidad, parametros: Array<[string, string | number | boolean]>): Promise<T>
+  /** GET que devuelve un archivo (un PDF, p. ej. la cuponera) en vez de un JSON. */
+  getArchivo(servicio: ServicioEquidad, parametros: Array<[string, string | number | boolean]>): Promise<Buffer>
   /** POST con JSON al servicio; devuelve el JSON. */
   post<T>(servicio: ServicioEquidad, cuerpo: unknown): Promise<T>
 }
@@ -256,6 +260,7 @@ const QUE: Partial<Record<ServicioEquidad, string>> = {
   autenticarUsuario: 'la autenticación',
   cotizarAutomotor: 'la cotización',
   cotizarConNuevosPorcentajes: 'el recálculo con otros porcentajes',
+  imprimirCuponeraPoliza: 'la cuponera',
 }
 
 /**
@@ -306,7 +311,7 @@ export function crearClienteEquidad(cuenta: CuentaEquidad): ClienteEquidad {
   /** El Basic con que anduvo el login (si anduvo con alguno): es el que se usa si un servicio rechaza el Bearer. */
   let basicQueAnduvo: string | null = basicDeServicio
 
-  async function pedir(url: string, init: RequestInit, que: string): Promise<{ status: number; texto: string }> {
+  async function pedir(url: string, init: RequestInit, que: string): Promise<{ status: number; texto: string; bytes: Buffer }> {
     // Demo: nunca sale a Equidad. La demo contesta antes (ver demo/); esto es por si algo se escapa.
     if (esDemo()) throw new ErrorDeEquidad('La versión de demostración no se conecta con La Equidad.', false)
     let respuesta: Response
@@ -319,7 +324,9 @@ export function crearClienteEquidad(cuenta: CuentaEquidad): ClienteEquidad {
       if (esFallaDeRed(error)) throw new ErrorDeEquidad('No se pudo conectar con la API de Equidad. Fijate si hay internet y que la URL base sea la que dio Equidad.', true)
       throw new ErrorDeEquidad(error instanceof Error ? error.message : String(error), false)
     }
-    return { status: respuesta.status, texto: await respuesta.text() }
+    // Los bytes son lo que sirve para un PDF; el texto, para todo lo demás (un PDF leído como texto se corrompe).
+    const bytes = Buffer.from(await respuesta.arrayBuffer())
+    return { status: respuesta.status, texto: bytes.toString('utf8'), bytes }
   }
 
   async function autenticar(): Promise<SesionDeEquidad> {
@@ -404,7 +411,11 @@ export function crearClienteEquidad(cuenta: CuentaEquidad): ClienteEquidad {
    * de nuevo y reintenta una vez, y si sigue en 401 prueba con el Basic con que anduvo el login (la
    * documentación no dice cuál de los dos espera cada servicio).
    */
-  async function autenticado<T>(servicio: ServicioEquidad, consulta: string, armar: (authorization: string | null) => RequestInit): Promise<T> {
+  async function autenticadoCrudo(
+    servicio: ServicioEquidad,
+    consulta: string,
+    armar: (authorization: string | null) => RequestInit,
+  ): Promise<{ que: string; status: number; texto: string; bytes: Buffer }> {
     const que = QUE[servicio] ?? SERVICIOS_EQUIDAD[servicio].split('.').pop()!
     const url = `${urlDeServicio(cuenta.urlBase, servicio)}${consulta ? `?${consulta}` : ''}`
     const conBearer = (s: SesionDeEquidad) => (s.token ? `Bearer ${s.token}` : basicQueAnduvo)
@@ -418,7 +429,12 @@ export function crearClienteEquidad(cuenta: CuentaEquidad): ClienteEquidad {
         respuesta = await pedir(url, armar(basicQueAnduvo), que)
       }
     }
-    return leerJson<T>(que, respuesta.status, respuesta.texto)
+    return { que, ...respuesta }
+  }
+
+  async function autenticado<T>(servicio: ServicioEquidad, consulta: string, armar: (authorization: string | null) => RequestInit): Promise<T> {
+    const { que, status, texto } = await autenticadoCrudo(servicio, consulta, armar)
+    return leerJson<T>(que, status, texto)
   }
 
   function encabezados(authorization: string | null, extra: Record<string, string> = {}): Record<string, string> {
@@ -430,6 +446,16 @@ export function crearClienteEquidad(cuenta: CuentaEquidad): ClienteEquidad {
     sesion,
     async get(servicio, parametros) {
       return autenticado(servicio, consultaOrdenada(parametros), (authorization) => ({ headers: encabezados(authorization) }))
+    },
+    async getArchivo(servicio, parametros) {
+      const { que, status, texto, bytes } = await autenticadoCrudo(servicio, consultaOrdenada(parametros), (authorization) => ({
+        headers: { ...(authorization ? { authorization } : {}), accept: 'application/pdf, application/octet-stream, application/json' },
+      }))
+      if (status < 200 || status >= 300) {
+        const { mensaje, codigo } = mensajeDeError(status, texto, que)
+        throw new ErrorDeEquidad(mensaje, false, status, codigo)
+      }
+      return bytes
     },
     async post(servicio, cuerpo) {
       return autenticado(servicio, '', (authorization) => ({
