@@ -53,6 +53,7 @@ export function claveDeAseguradora(nombre: string | null | undefined): string {
   if (/\bATM\b/.test(texto)) return 'ATM'
   if (/\bEQUIDAD\b/.test(texto)) return 'EQUIDAD'
   if (/\bMERCANTIL\b/.test(texto)) return 'MERCANTIL'
+  if (/\bRIVADAVIA\b/.test(texto)) return 'RIVADAVIA'
   return texto
 }
 

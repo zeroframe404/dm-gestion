@@ -329,6 +329,7 @@ import {
 import { borrarCuentaMercantil, estadoMercantil, guardarCuentaMercantil, probarMercantil, traerMercantilDelServidor } from './servicios/mercantil'
 import { borrarCuentaEquidad, estadoEquidad, guardarCuentaEquidad, probarEquidad, traerEquidadDelServidor } from './servicios/equidad'
 import { borrarCuentaRus, estadoRus, guardarCuentaRus, probarRus, traerRusDelServidor } from './servicios/rus'
+import { borrarCuentaRivadavia, estadoRivadavia, guardarCuentaRivadavia, probarRivadavia, traerRivadaviaDelServidor } from './servicios/rivadavia'
 import { aseguradorasDelMulticotizador, cotizarEnAseguradora, localidadesDelMulticotizador } from './servicios/multicotizador'
 import { cotizacionesDelMulticotizador, emisionesDelMulticotizador, planesDelMulticotizador } from './servicios/listadosDelMulticotizador'
 import {
@@ -2372,6 +2373,36 @@ export function registrarIpc(): void {
   manejar('rus:probar', async () => {
     exigirVista('administracion')
     return exito(await probarRus())
+  })
+
+  // --- Seguros Rivadavia ----------------------------------------------------------
+  //
+  // La cuenta de su API Broker, con el mismo criterio que las de las otras compañías: la ve quien ve
+  // Administración y la cargan, borran o traen del servidor sólo un administrador o el
+  // superadministrador, porque viaja a todas las computadoras (ajuste compartido `rivadaviaApi`).
+  // Cotizar va por el multicotizador; la póliza en PDF, por `polizas:bajarDocumentoDeCompania`.
+  manejar('rivadavia:estado', async () => {
+    exigirVista('administracion')
+    return exito(await estadoRivadavia())
+  })
+  manejar('rivadavia:guardarCredenciales', async (datos) => {
+    const actor = exigirRol('SUPER_ADMIN', 'ADMIN')
+    exigirEdicion('administracion')
+    return exito(await guardarCuentaRivadavia(datos, actor.nombre))
+  })
+  manejar('rivadavia:borrarCredenciales', async () => {
+    exigirRol('SUPER_ADMIN', 'ADMIN')
+    exigirEdicion('administracion')
+    return exito(await borrarCuentaRivadavia())
+  })
+  manejar('rivadavia:traerDelServidor', async () => {
+    exigirRol('SUPER_ADMIN', 'ADMIN')
+    exigirEdicion('administracion')
+    return exito(await traerRivadaviaDelServidor())
+  })
+  manejar('rivadavia:probar', async () => {
+    exigirVista('administracion')
+    return exito(await probarRivadavia())
   })
 
   // --- Multicotizador ---------------------------------------------------------

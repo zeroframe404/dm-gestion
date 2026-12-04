@@ -296,6 +296,9 @@ import type {
   DatosDeRus,
   EstadoDeRus,
   PruebaDeRus,
+  DatosDeRivadavia,
+  EstadoDeRivadavia,
+  PruebaDeRivadavia,
   // Galeno Seguros: cotización, emisión, consultas, cuenta corriente y ART.
   CodigoPostalGaleno,
   CotizacionGaleno,
@@ -1053,6 +1056,16 @@ export interface Canales {
   'rus:traerDelServidor': () => Resultado<EstadoDeRus>
   /** Pide un token, lee las vigencias de autos y cuenta las marcas del catálogo. */
   'rus:probar': () => Resultado<PruebaDeRus>
+
+  // Seguros Rivadavia: la cuenta de su API Broker (compartida como `rivadaviaApi`). Cotizar se cotiza desde
+  // el multicotizador y la póliza se baja desde la póliza; el detalle vive en main/aseguradoras/rivadavia/*.
+  'rivadavia:estado': () => Resultado<EstadoDeRivadavia>
+  'rivadavia:guardarCredenciales': (datos: DatosDeRivadavia) => Resultado<EstadoDeRivadavia>
+  'rivadavia:borrarCredenciales': () => Resultado<EstadoDeRivadavia>
+  /** Adopta ya la cuenta guardada en el servidor, aunque esta computadora tenga otra. */
+  'rivadavia:traerDelServidor': () => Resultado<EstadoDeRivadavia>
+  /** Pide un token, lee los planes vigentes y la tarifa de autos del productor. */
+  'rivadavia:probar': () => Resultado<PruebaDeRivadavia>
 
   // Multicotizador: la misma solicitud, en todas las compañías con API. La pantalla pide UNA compañía
   // por llamado —todas a la vez— para ir llenando cada tarjeta apenas contesta su compañía.

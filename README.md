@@ -1423,7 +1423,7 @@ Un vehículo y las compañías que se cotizaron para él.
 
 ### Multicotizador
 
-Un auto o una moto cotizados en **todas las compañías con API a la vez** (hoy, Galeno, ATM, Mercantil Andina, Equidad y Río Uruguay), comparados por
+Un auto o una moto cotizados en **todas las compañías con API a la vez** (hoy, Galeno, ATM, Mercantil Andina, Equidad, Río Uruguay y Rivadavia), comparados por
 lo que cubre cada cobertura. Tiene su propio permiso (área `multicotizador`).
 
 - **Una solicitud común**: vehículo del catálogo de la agencia, uso, 0 km, GNC, rastreo, suma
@@ -1615,6 +1615,49 @@ personales son otras dos colecciones, que no se usan).
   documentación los escribe en la raíz (`api.rus.com.ar/comunes/…`), así que `getComun` los pide bajo el
   entorno y, si ahí contesta 403/404, en la raíz. Si las vigencias no contestan igual se cotiza, con la del
   ejemplo de RUS y un aviso; lo que corta la cotización es el token. No es parte de `npm run prueba`.
+
+#### Seguros Rivadavia
+
+Sexta compañía del multicotizador (`src/main/multicotizador/rivadavia.ts`; el cliente en
+`src/main/aseguradoras/rivadavia/`). **Cotiza autos y motos y no emite** (`emite: false`): la API Broker
+también tiene `alta_poliza`, la cartera y el estado de cuenta del productor, que quedan para más adelante.
+La documentación es el Swagger de su portal (`apiportaltest.apps.segurosrivadavia.com`, con código de
+acceso; los dos servicios son `consulta` y `solicitud`).
+
+- **Su API**: dos entornos, test (`https://apibrokerstest.apps.segurosrivadavia.com`) y producción
+  (`https://apibrokers.apps.segurosrivadavia.com`). El token es OAuth2 de Keycloak, `grant_type=password`
+  en formulario contra el SSO (`ssotest.` / `sso.apps.segurosrivadavia.com`, realm `api-brokers`) con el
+  usuario, la contraseña, el `client_id` y el `client_secret` que da Rivadavia por ambiente. Dura 5 minutos;
+  si la API contesta 401 o 403 «AUTHENTICATION FAILED», el cliente pide otro y reintenta una vez. Sin
+  restricción de IP: cada PC le habla directo. Las rutas son `consulta/api/emision/v1/consulta/*` y
+  `solicitud/api/emision/v1/solicitud/*`.
+- **La cuenta** (ambiente, usuario, contraseña, client_id, client_secret, número de productor —hasta 5
+  números— y su clave personal —hasta 10 caracteres—) se carga en **API Aseguradoras → Rivadavia**, queda
+  en el `config.json` de cada PC y viaja a las demás como el ajuste compartido `rivadaviaApi`. **El VPS tiene
+  que tener `rivadaviaApi` en su lista blanca** (`server/src/modules/dmg/ajustes.service.ts` de
+  `Seguros_Daniel_Martinez`). Los secretos vacíos conservan los guardados mientras no cambien el ambiente, el
+  usuario ni el client_id; la clave del productor, mientras no cambie el productor. «Probar conexión» pide
+  el token, lee los planes (`consulta/planes`) y la tarifa de autos particulares del productor
+  (`consulta/codigo_vehiculo`); la clave del productor Rivadavia la mira recién al cotizar o pedir un PDF
+  (403 «Ud. no esta habilitado para trabajar con WS»).
+- **El vehículo va por su código InfoAuto**: Rivadavia no tiene catálogo propio. Se busca por nombre en la
+  tabla de InfoAuto que baja ATM (`tablasEnDisco`); si no, se usa el código ya elegido para ATM o Mercantil
+  (`equivalencias_vehiculos`), el del formulario o el recordado para `RIVADAVIA`. Con el código se pide
+  `consulta/suma_asegurada` (productor, InfoAuto y año): devuelve la suma y el tipo de vehículo de
+  Rivadavia; un 409 «No existe valor de tabla para el Cod.Infoauto.» vuelve como ERROR con `revisar:
+  'version'`. Después, el uso (`consulta/tipo_uso`) y la tarifa, su «código de vehículo»
+  (`consulta/codigo_vehiculo` por productor, tipo y uso).
+- **Cotizar** es `POST solicitud/cotizacion` (`armarPedidoDeCotizacion` en `cotizacion.ts`): productor y su
+  clave, asegurado (DNI a 8, cuil/cuit, condición de IVA e IIBB —ojo: `EXCENTO`, así en su API—, forma de
+  pago), vehículo (InfoAuto, código de vehículo, año, suma, ajuste) y póliza (`nroPoliza` «0», vigencia
+  según la facturación, cuotas, provincia, código postal de 4, GNC, alarma satelital y las pólizas
+  vinculadas todas en «N»). A la vista quedan la facturación, las cuotas, el ajuste y la forma de pago.
+- **La respuesta** trae `nroPresupuesto` y `coberturas: [{ plan, premioTotal, contado, cuotaMensual }]`;
+  el nombre del plan sale de `consulta/planes`. La categoría sale del código (A/AC RC; F/B básico; G/C
+  completo; M/P/MX premium; D y DF1–DF5 todo riesgo, con la franquicia en el código). Ojo: **una
+  cotización exitosa todavía no se vio en vivo** (hace falta un productor y clave reales): la lectura es
+  tolerante y sigue el Swagger.
+- Pruebas: `pruebas/rivadavia.prueba.ts` (sin red: reemplaza `fetch`).
 
 ### Mi link
 
@@ -2438,6 +2481,7 @@ aseguradora y lo abre (`servicios/documentosDeCompania.ts`). Qué se ofrece sale
 | Galeno | sí | no | `/api/imprimir` (el mismo de API Aseguradoras → Galeno), con el legajo del productor y la rama que se escribe en el diálogo (4 = automotores). Su manual no trae cuponera. |
 | Mercantil Andina | no | no | Su integración sólo cotiza; no hay nada documentado para bajar la póliza ni la cuponera. |
 | Rus | no | no | Idem: la integración sólo cotiza. |
+| Seguros Rivadavia | sí | sí | `GET solicitud/…/poliza_pdf` de su API Broker con `tipoMail=DESCARGAR_PDF` y `tipoDocumentacion` `DOCUMENTACION_POLIZA_COMPLETA` o `RECIBO_DE_PAGO_FACIL_BAPRO_PAGO` (`aseguradoras/rivadavia/documentos.ts`). Pide el número y la clave del productor (los de API Aseguradoras → Rivadavia). El PDF puede venir crudo, en base64 o como lista de bytes: `leerArchivo` lo lee igual. |
 
 El PDF se guarda en `temp/documentos-compania` de la carpeta de datos de ESTA computadora (no es un adjunto ni
 viaja al VPS), así que la beta y la normal no se pisan. Pruebas: `pruebas/documentos-de-compania.prueba.ts`.

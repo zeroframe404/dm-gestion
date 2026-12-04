@@ -5514,12 +5514,14 @@ export const NOMBRE_DOCUMENTO_DE_COMPANIA: Record<DocumentoDeCompania, string> =
  *  - ATM: `AUTOS_Reportes` da la póliza (POL) y la cuponera (CUPONERA).
  *  - La Equidad: sólo `ImprimirCuponeraPoliza`; su API no imprime la póliza emitida.
  *  - Galeno: «Imprimir Documentos» da la póliza; no tiene cuponera.
+ *  - Seguros Rivadavia: `poliza_pdf` da la póliza completa y los recibos de pago (Pago Fácil / Bapro).
  *  - Mercantil Andina y las demás: sus integraciones no traen nada de esto.
  */
 export const DOCUMENTOS_POR_COMPANIA: Record<string, DocumentoDeCompania[]> = {
   ATM: ['POLIZA', 'CUPONERA'],
   EQUIDAD: ['CUPONERA'],
   GALENO: ['POLIZA'],
+  RIVADAVIA: ['POLIZA', 'CUPONERA'],
 }
 
 /** Lo que la pantalla de una póliza necesita para ofrecer (o no) la descarga. */
@@ -5961,6 +5963,71 @@ export interface PruebaDeRus {
   vigencias: string[]
   /** Cuántas marcas de autos devolvió su catálogo (0 si no se pudo). */
   marcas: number
+}
+
+// ---------------------------------------------------------------------------
+// Seguros Rivadavia — su «API Broker» (API Portal de Rivadavia): token por SSO, consultas y cotización
+//
+// Como RUS, Mercantil y Equidad, no exige que los pedidos salgan de una IP dada de alta: cada computadora
+// le habla directo con la cuenta que se carga una vez en API Aseguradoras → Rivadavia y viaja a las demás
+// como el ajuste compartido `rivadaviaApi`. Cotiza autos desde el multicotizador y baja el PDF de la
+// póliza; no emite (la API tiene `alta_poliza` y queda para una fase siguiente).
+//
+// La cuenta son DOS cosas que da Rivadavia por separado:
+// - Las credenciales de la API (las mismas para toda la agencia): usuario, contraseña, client_id y
+//   client_secret, con que se pide el token al SSO de Rivadavia (OAuth2, grant_type=password).
+// - El número de productor (PAS) y su clave personal: Rivadavia los pide como campos en cada cotización,
+//   consulta de cartera y pedido de PDF.
+// ---------------------------------------------------------------------------
+
+export const AMBIENTES_RIVADAVIA = ['produccion', 'test'] as const
+export type AmbienteRivadavia = (typeof AMBIENTES_RIVADAVIA)[number]
+
+export const NOMBRE_AMBIENTE_RIVADAVIA: Record<AmbienteRivadavia, string> = {
+  produccion: 'Producción (apibrokers.apps.segurosrivadavia.com)',
+  test: 'Test / pruebas (apibrokerstest.apps.segurosrivadavia.com)',
+}
+
+/** Lo que se carga en API Aseguradoras → Rivadavia. Los secretos vacíos conservan los que ya estaban. */
+export interface DatosDeRivadavia {
+  ambiente: AmbienteRivadavia
+  /** El usuario de la API (el que dio Rivadavia para la integración). */
+  usuario: string
+  clave: string
+  /** El client_id del SSO para ese ambiente. */
+  clientId: string
+  /** El client_secret del SSO para ese ambiente. */
+  clientSecret: string
+  /** El número de productor (PAS) con que se opera: hasta 5 números. */
+  productor: string
+  /** La clave personal (contraseña) de ese número de productor. */
+  claveProductor: string
+}
+
+/** Cómo está la cuenta de Rivadavia en esta computadora. Nunca trae las contraseñas ni el client_secret. */
+export interface EstadoDeRivadavia {
+  configurada: boolean
+  ambiente: AmbienteRivadavia
+  usuario: string
+  clientId: string
+  /** Los últimos cuatro caracteres del client_secret cargado, para reconocerlo. Vacío si no hay. */
+  finDeClientSecret: string
+  productor: string
+  /** true si la clave del productor está cargada (nunca se muestra). */
+  tieneClaveProductor: boolean
+  actualizadoEn: string | null
+  /** Cómo está la cuenta en el servidor (el ajuste compartido `rivadaviaApi`), o null si no se pudo saber. */
+  compartido: EstadoDeAjusteCompartido | null
+}
+
+/** El resultado de «Probar conexión»: el token, los planes vigentes y el código de tarifa del productor. */
+export interface PruebaDeRivadavia {
+  ok: boolean
+  detalle: string
+  /** Hasta cuándo vale el token que se consiguió (ISO), o null si Rivadavia no lo dijo. */
+  tokenVenceEn: string | null
+  /** Cuántos planes vigentes devolvió (0 si no se pudo). */
+  planes: number
 }
 
 export type CategoriaDeArchivo = 'imagenes' | 'pdf' | 'excel' | 'word' | 'otros'
