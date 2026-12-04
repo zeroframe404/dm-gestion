@@ -314,6 +314,7 @@ import {
   tiposDePersonaGaleno,
   tiposDeUsoGaleno,
 } from './servicios/galeno'
+import { bajarDocumentoDeCompania, documentosDeCompaniaDePoliza } from './servicios/documentosDeCompania'
 import {
   actualizarTablasDeAtm,
   borrarCuentaAtm,
@@ -1365,6 +1366,17 @@ export function registrarIpc(): void {
     exigirVista('polizas')
     const papel = polizaParaImprimir(enteroPositivo(polizaId, 'La póliza'))
     return exito(await imprimirHtmlConDialogo(papel.html))
+  })
+  manejar('polizas:documentosDeCompania', (polizaId) => {
+    exigirVista('polizas')
+    return exito(documentosDeCompaniaDePoliza(enteroPositivo(polizaId, 'La póliza')))
+  })
+  manejar('polizas:bajarDocumentoDeCompania', async (pedido) => {
+    exigirVista('polizas')
+    const documento = await bajarDocumentoDeCompania(pedido)
+    const error = await shell.openPath(documento.ruta)
+    if (error) console.error('[documentos-compania] No se pudo abrir el PDF bajado:', error)
+    return exito(documento)
   })
   manejar('polizas:deCliente', (clienteId) => {
     exigirVista('polizas', 'clientes', 'renovaciones')

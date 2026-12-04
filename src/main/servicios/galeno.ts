@@ -485,6 +485,11 @@ function idDeRiesgo(valor: unknown): string | undefined {
   return limpio
 }
 
+/** La póliza de Galeno en PDF con el legajo del propio productor (el mismo para todas las computadoras). */
+export async function imprimirPolizaGaleno(poliza: string, rama: number): Promise<ImpresionGaleno> {
+  return conCliente(async (cli) => impresion.imprimir(cli, { tipoImpresion: 'P', poliza, rama, legajo: await legajoDelProductor(cli) }))
+}
+
 export async function imprimirGaleno(pedido: unknown): Promise<ImpresionGaleno> {
   const d = objeto(pedido, 'El pedido de impresión')
   const tipoImpresion = d.tipoImpresion === 'C' || d.tipoImpresion === 'M' ? d.tipoImpresion : 'P'

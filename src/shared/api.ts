@@ -185,6 +185,8 @@ export interface ApiDm {
     darDeBaja: Remota<'polizas:darDeBaja'>
     guardarPdf: Remota<'polizas:guardarPdf'>
     imprimir: Remota<'polizas:imprimir'>
+    documentosDeCompania: Remota<'polizas:documentosDeCompania'>
+    bajarDocumentoDeCompania: Remota<'polizas:bajarDocumentoDeCompania'>
     adjuntos: Remota<'polizas:adjuntos'>
     adjuntarArchivos: Remota<'polizas:adjuntarArchivos'>
     adjuntar: Remota<'polizas:adjuntar'>

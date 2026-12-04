@@ -133,6 +133,11 @@ async function listar<T extends { tipo: TipoDeVehiculo | null; origen: 'API' | '
   deLaBase: () => Array<Omit<T, 'origen' | 'aseguradora' | 'nombreAseguradora' | 'motivoVps'> & { compania: string }> | null
   sinPermisoParaLaBase: string
   ordenar: (a: T, b: T) => number
+  /**
+   * Si se da, lo de la base de una compañía que contestó por su API también se muestra (los que ya estaban cargados
+   * de antes), salvo las filas que la API ya trajo: se reconocen por esta clave. Null = no se puede reconocer, se muestra.
+   */
+  claveParaNoRepetir?: (fila: { patente?: string; fecha?: string }) => string | null
 }): Promise<ListadoDelMulticotizador<T>> {
   const { filtros } = opciones
   const registradas = aseguradorasRegistradas()
@@ -175,7 +180,20 @@ async function listar<T extends { tipo: TipoDeVehiculo | null; origen: 'API' | '
     if (indice >= 0) {
       const destino = porCompania[indice]!
       // Lo de una compañía que contestó por su API no se repite desde la base.
-      if (destino.fuente.origen === 'API') continue
+      if (destino.fuente.origen === 'API') {
+        const clave = opciones.claveParaNoRepetir?.(resto as { patente?: string; fecha?: string })
+        if (!clave) continue
+        const yaEsta = destino.filas.find((f) => opciones.claveParaNoRepetir!(f as unknown as { patente?: string; fecha?: string }) === clave)
+        if (yaEsta) {
+          // La API a veces no trae el tomador: se completa con el de la base.
+          const conTomador = yaEsta as unknown as { tomador?: string }
+          const deLaBaseTomador = (resto as { tomador?: string }).tomador
+          if (!conTomador.tomador && deLaBaseTomador) conTomador.tomador = deLaBaseTomador
+          continue
+        }
+        destino.filas.push({ ...resto, origen: 'VPS', aseguradora: destino.fuente.aseguradora, nombreAseguradora: destino.fuente.nombre, motivoVps: 'Cargada antes en la base del VPS; la API de la compañía no la trajo en este listado.' } as unknown as T)
+        continue
+      }
       destino.filas.push({ ...resto, origen: 'VPS', aseguradora: destino.fuente.aseguradora, nombreAseguradora: destino.fuente.nombre, motivoVps: destino.motivo } as unknown as T)
       continue
     }
@@ -309,6 +327,10 @@ export async function cotizacionesDelMulticotizador(valor: unknown, puedeVerPres
     deLaBase: () => (puedeVerPresupuestos ? cotizacionesDeLaBase(filtros) : null),
     sinPermisoParaLaBase: 'Lo de la base no se muestra porque no tenés permiso para ver Presupuestos.',
     ordenar: (a, b) => b.fecha.localeCompare(a.fecha) || a.nombreAseguradora.localeCompare(b.nombreAseguradora, 'es'),
+    claveParaNoRepetir: (fila) => {
+      const patente = normalizarTexto(fila.patente ?? '').replace(/\s/g, '')
+      return patente && fila.fecha ? `${patente}:${fila.fecha}` : null
+    },
   })
 }
 

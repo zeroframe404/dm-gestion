@@ -56,7 +56,7 @@ function fecha(dias: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-test('listados: las cotizaciones sin API salen de los presupuestos, marcadas; las de la API no se repiten', async (t) => {
+test('listados: las cotizaciones sin API salen de los presupuestos, marcadas; las cargadas antes de una compañía con API también aparecen', async (t) => {
   t.after(() => {
     usarAseguradorasDePrueba(null)
     usarFuenteDePrueba(null)
@@ -103,6 +103,8 @@ test('listados: las cotizaciones sin API salen de los presupuestos, marcadas; la
     resumen.sort(),
     [
       ['API', 'Galeno', '900'],
+      // Galeno contestó por su API, pero lo cargado antes en la base (sin patente para reconocerlo) también se muestra.
+      ['VPS', 'Galeno', 'C1'],
       ['VPS', 'Mercantil Andina', 'TODO RIESGO'],
       ['VPS', 'SANCOR', 'TERCEROS COMPLETO'],
     ].sort(),

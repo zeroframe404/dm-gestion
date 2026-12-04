@@ -306,8 +306,11 @@ import type {
   EmisionGaleno,
   EstadoDeGaleno,
   FiltrosDeReporteGaleno,
+  DocumentoDeCompaniaBajado,
+  DocumentosDeCompaniaDePoliza,
   ImpresionGaleno,
   OpcionGaleno,
+  PedidoDeDocumentoDeCompania,
   PedidoDeImpresionGaleno,
   PruebaDeGaleno,
   ReporteDeGaleno,
@@ -680,6 +683,10 @@ export interface Canales {
   'polizas:guardarPdf': (polizaId: number) => Resultado<{ ruta: string | null }>
   /** Manda la póliza completa a la impresora de documentos (A4), nunca a la ticketeadora. */
   'polizas:imprimir': (polizaId: number) => Resultado<boolean>
+  /** Qué documentos (póliza, cuponera) se pueden bajar de la compañía de esa póliza. */
+  'polizas:documentosDeCompania': (polizaId: number) => Resultado<DocumentosDeCompaniaDePoliza>
+  /** Baja el PDF de la compañía a una carpeta temporal y lo abre. Falla con el motivo que dio la compañía. */
+  'polizas:bajarDocumentoDeCompania': (pedido: PedidoDeDocumentoDeCompania) => Resultado<DocumentoDeCompaniaBajado>
   'polizas:adjuntos': (polizaId: number) => Resultado<AdjuntoDePoliza[]>
   'polizas:adjuntarArchivos': (polizaId: number, archivos: ArchivoParaAdjuntar[]) => Resultado<AdjuntoDePoliza[]>
   /** Con rutas del disco (el explorador de archivos, o la prueba de humo); `null` abre el explorador. */

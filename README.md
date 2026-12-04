@@ -2425,6 +2425,23 @@ excepción: ve las cuatro, así que lo que tiene en pantalla es lo que manda.
 con los mismos datos en distinto orden darían huellas distintas y la pantalla diría «desactualizada»
 para siempre. Por lo mismo, las listas (compañías, direcciones) viajan ordenadas por una clave estable.
 
+## Documentos de la compañía: póliza y cuponera (18.1.10)
+
+En la póliza abierta, el botón **«De la compañía»** baja el PDF de la póliza y la cuponera de pago directo de la
+aseguradora y lo abre (`servicios/documentosDeCompania.ts`). Qué se ofrece sale de lo que cada API documenta
+(`DOCUMENTOS_POR_COMPANIA` en `shared/tipos.ts`):
+
+| Compañía | Póliza | Cuponera | Cómo |
+|---|---|---|---|
+| ATM | sí | sí | SOAP `AUTOS_Reportes_PHP` con `POL` / `CUPONERA` (`aseguradoras/atm/documentos.ts`). La sección es obligatoria (3 autos, 4 motos) y la cartera no la guarda: se prueba la 3 y, si ATM no encuentra la póliza, la 4. La cuponera acepta `fecha_vencimiento` (por defecto, 3 meses). |
+| La Equidad | no | sí | `ImprimirCuponeraPoliza` (`aseguradoras/equidad/documentos.ts`). Pide rama y número de póliza: se sacan de `VehiculoVigente` por la patente de la póliza. Su API sólo imprime cotizaciones, no la póliza emitida. |
+| Galeno | sí | no | `/api/imprimir` (el mismo de API Aseguradoras → Galeno), con el legajo del productor y la rama que se escribe en el diálogo (4 = automotores). Su manual no trae cuponera. |
+| Mercantil Andina | no | no | Su integración sólo cotiza; no hay nada documentado para bajar la póliza ni la cuponera. |
+| Rus | no | no | Idem: la integración sólo cotiza. |
+
+El PDF se guarda en `temp/documentos-compania` de la carpeta de datos de ESTA computadora (no es un adjunto ni
+viaja al VPS), así que la beta y la normal no se pisan. Pruebas: `pruebas/documentos-de-compania.prueba.ts`.
+
 ## Galeno (novedades): la cartera que se sincroniza sola (15.4)
 
 Una póliza de Galeno se cargaba dos veces —en el portal de Galeno y a mano acá— y, peor, cuando en
