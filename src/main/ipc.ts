@@ -2420,7 +2420,7 @@ export function registrarIpc(): void {
   })
   manejar('multicotizador:cotizar', async (pedido) => {
     const actor = exigirVista('multicotizador')
-    return exito(await cotizarEnAseguradora(pedido, veLosNumerosDeLaAgencia(actor.rol)))
+    return exito(await cotizarEnAseguradora(pedido, veLosNumerosDeLaAgencia(actor.rol), { nombre: actor.nombre, sucursal: actor.sucursal.nombre }))
   })
   // Los listados salen de la API de cada compañía. El respaldo de la base del VPS son datos de otros
   // módulos (los presupuestos, las pólizas): entra sólo si además se puede ver ese módulo.
