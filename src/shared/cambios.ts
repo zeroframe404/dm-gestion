@@ -33,6 +33,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     version: '18.1.10',
     fecha: '2026-12-03',
     cambios: [
+      { tipo: 'modificado', texto: 'Clientes: al cargar una póliza desde el PDF, el email del cliente ya es opcional. Si el cliente no quiere darlo, se puede guardar igual sin completarlo.' },
       { tipo: 'corregido', texto: 'Marketing → Redes: «Vincular cuenta» ya trae las páginas de Facebook que están dentro del portafolio empresarial de Meta. Antes decía que la cuenta no administraba ninguna página aunque se hubieran marcado al ingresar.' },
     ],
   },

@@ -354,7 +354,6 @@ export const FALTANTE = {
   nombre: 'Nombre y apellido',
   documento: 'DNI/CUIT',
   telefono: 'Celular',
-  email: 'Email',
   formaPago: 'Forma de pago',
   compania: 'Compañía',
   numero: 'Número de póliza (o de propuesta)',
@@ -373,7 +372,6 @@ export function faltantesDelAlta(entrada: { clienteExistente: boolean; cliente: 
     if (vacio(cliente.nombre)) faltan.push(FALTANTE.nombre)
     if (vacio(cliente.documento)) faltan.push(FALTANTE.documento)
     if (vacio(cliente.telefono)) faltan.push(FALTANTE.telefono)
-    if (vacio(cliente.email)) faltan.push(FALTANTE.email)
   }
   if (vacio(poliza.formaPago)) faltan.push(FALTANTE.formaPago)
   if (vacio(poliza.compania)) faltan.push(FALTANTE.compania)

@@ -7,7 +7,7 @@
 //
 // «Cargar desde la póliza (PDF)»: además de lo manual, se puede subir el PDF de una póliza de auto o de moto;
 // la IA lo lee y completa el cliente, el vehículo y la póliza, y la pantalla pide sólo lo que el PDF no trae y es
-// obligatorio (celular, email, forma de pago…). Nada se guarda sin revisión. Con el DNI de un cliente que
+// obligatorio (celular, forma de pago…). Nada se guarda sin revisión. Con el DNI de un cliente que
 // ya existe, en vez de crear se ofrece AGREGARLE la póliza sin tocar sus datos. Lo manual queda igual.
 import { useEffect, useMemo, useState } from 'react'
 import { DIRECCION_VACIA, direccionTienePartes, type DireccionEstructurada } from '../../../shared/direccion'
@@ -461,12 +461,11 @@ export function DialogoNuevoCliente({ abierto, alCerrar, alCrear, alAbrirExisten
                 autoComplete="off"
               />
               <Campo
-                etiqueta="Email"
+                etiqueta="Email (opcional)"
                 type="email"
                 value={datos.email}
                 onChange={(evento) => cambiarTexto('email')(evento.target.value)}
                 ayuda={marca('cliente.email')}
-                error={falta(FALTANTE.email)}
                 autoComplete="off"
               />
               <BotonDeDireccion direccion={datos.direccionDetalle} alCambiar={cambiarDireccion} localidadesConocidas={localidades} />
