@@ -4,6 +4,7 @@
 //  - ATM: póliza y cuponera (`AUTOS_Reportes`, main/aseguradoras/atm/documentos.ts).
 //  - La Equidad: cuponera (`ImprimirCuponeraPoliza`, main/aseguradoras/equidad/documentos.ts).
 //  - Galeno: póliza (`/api/imprimir`, ya usado por API Aseguradoras → Galeno).
+//  - Seguros Rivadavia: póliza y recibos de pago (`poliza_pdf`, main/aseguradoras/rivadavia/documentos.ts).
 //  - Mercantil Andina y el resto: nada; la pantalla lo dice en vez de mostrar un botón que no anda.
 //
 // El PDF se baja a una carpeta temporal de ESTA computadora y se abre (igual que la impresión de Galeno):
@@ -26,9 +27,11 @@ import { descargarDocumentoAtm } from '../aseguradoras/atm/documentos'
 import { crearClienteAtm, ErrorDeAtm } from '../aseguradoras/atm/cliente'
 import { crearClienteEquidad, ErrorDeEquidad } from '../aseguradoras/equidad/cliente'
 import { bajarCuponeraDeEquidad } from '../aseguradoras/equidad/documentos'
+import { crearClienteRivadavia, ErrorDeRivadavia } from '../aseguradoras/rivadavia/cliente'
+import { bajarDocumentoRivadavia, numeroDePolizaRivadavia } from '../aseguradoras/rivadavia/documentos'
 import { esDemo } from '../canal'
 import { carpetaDatos } from '../rutas'
-import { credencialesAtm, credencialesEquidad } from './config'
+import { credencialesAtm, credencialesEquidad, credencialesRivadavia } from './config'
 import { ErrorDeNegocio } from './errores'
 import { cuentaDe as cuentaDeEquidad } from './equidad'
 import { imprimirPolizaGaleno } from './galeno'
@@ -48,7 +51,7 @@ export function documentosDeCompaniaDePoliza(polizaId: number): DocumentosDeComp
   const poliza = verPoliza(polizaId)
   const clave = claveDeAseguradora(poliza.compania)
   const documentos = DOCUMENTOS_POR_COMPANIA[clave] ?? []
-  const nombre = (NOMBRE_DE_ASEGURADORA_CON_API as Record<string, string>)[clave] ?? poliza.compania
+  const nombre = (NOMBRE_DE_ASEGURADORA_CON_API as Record<string, string>)[clave] ?? (clave === 'RIVADAVIA' ? 'Seguros Rivadavia' : poliza.compania)
   if (documentos.length === 0) {
     return { aseguradora: null, compania: poliza.compania, documentos: [], pideRama: false, motivo: motivoSinServicio(poliza.compania, clave) }
   }
@@ -83,7 +86,7 @@ function numeroDePoliza(poliza: { numero: string | null }): string {
 
 function comoErrorDeNegocio(error: unknown, compania: string): ErrorDeNegocio {
   if (error instanceof ErrorDeNegocio) return error
-  if (error instanceof ErrorDeAtm || error instanceof ErrorDeEquidad) return new ErrorDeNegocio(error.message)
+  if (error instanceof ErrorDeAtm || error instanceof ErrorDeEquidad || error instanceof ErrorDeRivadavia) return new ErrorDeNegocio(error.message)
   console.error(`[documentos-compania] ${compania}:`, error)
   return new ErrorDeNegocio(`No se pudo bajar el documento de ${compania}: ${error instanceof Error ? error.message : String(error)}`)
 }
@@ -105,6 +108,19 @@ export async function bajarDocumentoDeCompania(pedidoCrudo: unknown): Promise<Do
 
   const aseguradora = disponibles.aseguradora as AseguradoraConApi
   const numero = numeroDePoliza(poliza)
+  if (disponibles.aseguradora === 'RIVADAVIA') {
+    try {
+      const cuenta = credencialesRivadavia()
+      if (!cuenta) throw new ErrorDeNegocio('No hay una cuenta de Rivadavia cargada en esta computadora (API Aseguradoras → Rivadavia).')
+      const nroPoliza = numeroDePolizaRivadavia(numero)
+      if (!nroPoliza) throw new ErrorDeNegocio(`Rivadavia busca la póliza por su número (hasta 13 números), y «${numero}» no lo es.`)
+      const cliente = crearClienteRivadavia({ ambiente: cuenta.ambiente, usuario: cuenta.usuario, clave: cuenta.clave, clientId: cuenta.clientId, clientSecret: cuenta.clientSecret })
+      const pdf = await bajarDocumentoRivadavia(cliente, { productor: cuenta.productor, claveProductor: cuenta.claveProductor, poliza: nroPoliza, documento })
+      return guardar('rivadavia', documento, numero, pdf)
+    } catch (error) {
+      throw comoErrorDeNegocio(error, disponibles.compania ?? 'Seguros Rivadavia')
+    }
+  }
   try {
     switch (aseguradora) {
       case 'ATM': {

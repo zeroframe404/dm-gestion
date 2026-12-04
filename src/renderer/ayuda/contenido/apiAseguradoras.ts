@@ -272,4 +272,53 @@ export const AYUDA_API_ASEGURADORAS: Record<string, ContenidoDeAyuda> = {
       },
     ],
   },
+  'apiAseguradoras.rivadavia': {
+    clave: 'apiAseguradoras.rivadavia',
+    titulo: 'API Aseguradoras → Rivadavia',
+    resumen:
+      'La cuenta de la «API Broker» de Seguros Rivadavia (usuario, contraseña, client_id y client_secret, más el número de productor y su clave): con ella, el Multicotizador cotiza autos y motos en Rivadavia y la póliza baja su PDF.',
+    secciones: [
+      {
+        titulo: 'Qué se puede hacer con esto',
+        parrafos: [
+          'Con la cuenta cargada, el Multicotizador cotiza autos y motos en Rivadavia al mismo tiempo que en las demás compañías, y sus planes entran al comparativo y al presupuesto como los de cualquiera. Por ahora la póliza se emite desde el portal de Rivadavia.',
+          'En la tarjeta de Rivadavia se pueden cambiar la facturación (mensual, trimestral, semestral…), las cuotas, el ajuste automático, la forma de pago, la condición fiscal, el tipo de vehículo, el uso, la tarifa, la alarma y el vehículo en InfoAuto.',
+          'En una póliza de Rivadavia, «De la compañía» baja la póliza completa y los recibos para pagar en Pago Fácil o Bapro.',
+        ],
+      },
+      {
+        titulo: 'La cuenta vive en cada computadora',
+        parrafos: [
+          'Rivadavia no pide que los pedidos salgan de una IP dada de alta, así que cada computadora le habla directo, sin pasar por el servidor. Por eso la cuenta se guarda en esta computadora.',
+          'Se carga una sola vez: al guardar viaja cifrada al servidor y el resto de las computadoras la adopta al abrir el programa. El renglón de abajo de la cuenta dice si esta computadora tiene lo mismo que el servidor; si no, «Traer del servidor» la toma ya.',
+          'La carga un administrador. «Sacarla» la borra de esta computadora y del servidor: sin cuenta, Rivadavia deja de cotizar.',
+        ],
+      },
+      {
+        titulo: 'Los datos que pide, y de dónde salen',
+        parrafos: ['Las credenciales de la API las manda Rivadavia por mail, una para «Api Broker Test» y otra para «Api Broker Producción».'],
+        lista: [
+          'Ambiente: test para probar, producción para cotizar de verdad. Cada ambiente tiene su propia contraseña, client_id y client_secret.',
+          'Usuario y contraseña de la API: los de «Api Broker» del mail. Los del portal de documentación no van acá.',
+          'client_id y client_secret: también del mail, del mismo ambiente que el usuario.',
+          'Número de productor y clave del productor: los del PAS con el que trabaja la agencia en Rivadavia. Rivadavia los pide en cada cotización y en cada pedido de póliza.',
+          'Las contraseñas y el client_secret nunca vuelven a la pantalla: con la cuenta ya cargada, dejar los campos vacíos conserva los que están.',
+        ],
+      },
+      {
+        titulo: 'El vehículo: el código de InfoAuto',
+        parrafos: [
+          'Rivadavia no tiene catálogo propio de vehículos: cotiza por el código de InfoAuto. Para encontrarlo por marca, modelo y año se usa la tabla de InfoAuto que baja ATM (API Aseguradoras → ATM). Si ese vehículo ya se cotizó en ATM o en Mercantil Andina, se usa el mismo código.',
+          'Si no lo encuentra, en la tarjeta de Rivadavia se elige la versión a mano, y queda recordada para la próxima.',
+        ],
+      },
+      {
+        titulo: 'Probar conexión',
+        parrafos: [
+          'Prueba la cuenta YA guardada en esta computadora, no lo que está escrito en los campos: primero se guarda y después se prueba. Pide el token (prueba el usuario, la contraseña, el client_id y el client_secret), lee los planes vigentes y la tarifa de autos particulares del productor (prueba el número de productor).',
+          'La clave del productor no se puede probar acá: Rivadavia la controla recién al cotizar o al pedir una póliza. Si ahí dice que el productor no está habilitado o la clave no corresponde, revisala.',
+        ],
+      },
+    ],
+  },
 }

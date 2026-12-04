@@ -484,6 +484,13 @@ const api: ApiDm = {
     traerDelServidor: () => invocar('rus:traerDelServidor'),
     probar: () => invocar('rus:probar'),
   },
+  rivadavia: {
+    estado: () => invocar('rivadavia:estado'),
+    guardarCredenciales: (datos) => invocar('rivadavia:guardarCredenciales', datos),
+    borrarCredenciales: () => invocar('rivadavia:borrarCredenciales'),
+    traerDelServidor: () => invocar('rivadavia:traerDelServidor'),
+    probar: () => invocar('rivadavia:probar'),
+  },
   multicotizador: {
     aseguradoras: () => invocar('multicotizador:aseguradoras'),
     localidades: (tipoVehiculo, codigoPostal) => invocar('multicotizador:localidades', tipoVehiculo, codigoPostal),

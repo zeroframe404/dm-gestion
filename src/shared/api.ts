@@ -489,6 +489,13 @@ export interface ApiDm {
     traerDelServidor: Remota<'rus:traerDelServidor'>
     probar: Remota<'rus:probar'>
   }
+  rivadavia: {
+    estado: Remota<'rivadavia:estado'>
+    guardarCredenciales: Remota<'rivadavia:guardarCredenciales'>
+    borrarCredenciales: Remota<'rivadavia:borrarCredenciales'>
+    traerDelServidor: Remota<'rivadavia:traerDelServidor'>
+    probar: Remota<'rivadavia:probar'>
+  }
   multicotizador: {
     aseguradoras: Remota<'multicotizador:aseguradoras'>
     localidades: Remota<'multicotizador:localidades'>

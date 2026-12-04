@@ -159,6 +159,7 @@ function sembrarAjustes(simulador: VpsSimulado, hoy: Date): void {
       empresa: '1',
     },
     rusApi: { ambiente: 'sandbox', usuario: 'demo.productor', clave: 'demo-clave', apiKey: 'demo-api-key-0000', productor: '12345', solicitante: '' },
+    rivadaviaApi: { ambiente: 'test', usuario: 'demo.agencia', clave: 'demo-clave', clientId: 'demo0000', clientSecret: 'demo-secreto-0000', productor: '12345', claveProductor: 'demo' },
     galenoApi: { usuario: 'demo.productor', clave: 'demo-clave', productor: '12345' },
     companias: ajusteDeCompanias(),
     ticket: ajusteDelTicket(),

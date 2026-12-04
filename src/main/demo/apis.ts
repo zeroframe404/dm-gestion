@@ -14,6 +14,7 @@ import type {
   EstadoDeGaleno,
   EstadoDeGalenoNovedades,
   EstadoDeMercantil,
+  EstadoDeRivadavia,
   EstadoDeRus,
   EstadoDeTablasAtm,
   EstadoDelMesh,
@@ -23,6 +24,7 @@ import type {
   PruebaDeGaleno,
   PruebaDeGalenoNovedades,
   PruebaDeMercantil,
+  PruebaDeRivadavia,
   PruebaDeRus,
   ReporteCreado,
   ResumenDePasadaDeGaleno,
@@ -297,6 +299,30 @@ export async function pruebaDeRusDemo(): Promise<PruebaDeRus> {
     tokenVenceEn: enUnaHora(),
     vigencias,
     marcas: 60,
+  }
+}
+
+export function estadoDeRivadaviaDemo(): EstadoDeRivadavia {
+  return {
+    configurada: true,
+    ambiente: 'produccion',
+    usuario: 'agencia.demo',
+    clientId: 'a1b2c3d4',
+    finDeClientSecret: '7f3e',
+    productor: '04512',
+    tieneClaveProductor: true,
+    actualizadoEn: haceUnRato(60 * 24 * 5),
+    compartido: compartidoDeLaDemo(),
+  }
+}
+
+export async function pruebaDeRivadaviaDemo(): Promise<PruebaDeRivadavia> {
+  await esperarComoLaApi(700, 1500)
+  return {
+    ok: true,
+    detalle: `Rivadavia (producción) aceptó el usuario agencia.demo y el client_id a1b2c3d4. Planes vigentes: 16 (A, F, B, G, C, M, P, MX, D, DF1, DF2, DF3, DF4, DF5, E, AC). Productor 04512: tarifa de autos particulares «AUTO PARTICULAR». ${AVISO}`,
+    tokenVenceEn: new Date(Date.now() + 12 * 3_600_000).toISOString(),
+    planes: 16,
   }
 }
 

@@ -549,6 +549,32 @@ const COMPANIAS: Compania[] = [
     usos: USOS.slice(0, 4),
     equiposDeRastreo: RASTREO,
   },
+  {
+    id: 'RIVADAVIA',
+    nombre: 'Rivadavia',
+    tipos: ['AUTO', 'MOTO'],
+    emite: null,
+    factor: 0.99,
+    demora: [700, 1500],
+    modos: [MODOS.MENSUAL, MODOS.TRIMESTRAL, MODOS.CUATRIMESTRAL, MODOS.SEMESTRAL, MODOS.ANUAL],
+    clausulas: ['0', '10', '20', '30'],
+    recargoAdministrativo: 10,
+    vigenciaMeses: 12,
+    prefijoSolicitud: '7',
+    prefijoPoliza: '52',
+    tituloVersion: 'Versión (código InfoAuto)',
+    planes: () => [{ codigo: '1', texto: 'Automotores', factor: 1, comision: 0.2 }],
+    coberturas: () => [
+      { codigo: 'A', nombre: 'A — Responsabilidad Civil hacia Terceros', nivel: 'RC', adicionales: [] },
+      { codigo: 'B', nombre: 'B — Pérdida total por accidente, incendio y robo', nivel: 'BASICO', adicionales: [] },
+      { codigo: 'C', nombre: 'C — Terceros completo', nivel: 'COMPLETO', adicionales: ['Robo parcial'] },
+      { codigo: 'M', nombre: 'M — Terceros completo full', nivel: 'PREMIUM', adicionales: ['Granizo', 'Cristales', 'Cerraduras'] },
+      { codigo: 'DF3', nombre: 'DF3 — Todo riesgo con franquicia {franquicia}', nivel: 'TODO_RIESGO', franquicia: 3, adicionales: ['Granizo'] },
+    ],
+    formasDePago: FORMAS_DE_PAGO,
+    usos: USOS.slice(0, 4),
+    equiposDeRastreo: RASTREO,
+  },
 ]
 
 // --- Los ajustes ---------------------------------------------------------------------------------------

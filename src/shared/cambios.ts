@@ -30,6 +30,15 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.11',
+    fecha: '2026-12-04',
+    cambios: [
+      { tipo: 'agregado', texto: 'Multicotizador: ahora también cotiza en Seguros Rivadavia (autos y motos), junto con las demás compañías. Se elige la facturación, las cuotas, el ajuste automático y la forma de pago, y sus planes entran al comparativo y al presupuesto. La póliza se sigue emitiendo desde el portal de Rivadavia.' },
+      { tipo: 'agregado', texto: 'API Aseguradoras: nueva pestaña «Rivadavia» para cargar la cuenta de su API (usuario, contraseña, client_id y client_secret) y el número de productor con su clave. Se carga una vez y pasa sola al resto de las computadoras. «Probar conexión» avisa si algo no anda.' },
+      { tipo: 'agregado', texto: 'Pólizas → «De la compañía»: también baja la póliza y los recibos de pago (Pago Fácil / Bapro) de Seguros Rivadavia.' },
+    ],
+  },
+  {
     version: '18.1.10',
     fecha: '2026-12-03',
     cambios: [

@@ -26,7 +26,7 @@ export const AYUDA_POLIZAS: Record<string, ContenidoDeAyuda> = {
         titulo: 'Bajar la póliza y la cuponera de la compañía',
         parrafos: [
           'Con la póliza abierta, el botón «De la compañía» baja de la propia aseguradora el PDF de la póliza y la cuponera de pago, y lo abre solo. No hace falta entrar al portal de productores.',
-          'Hoy se puede con tres compañías: ATM (póliza y cuponera), La Equidad (cuponera) y Galeno (póliza; pide la rama, y automotores es la 4). En la cuponera se puede elegir hasta qué fecha traer los cupones; sin fecha, la compañía manda los que ella decida (ATM, los próximos 3 meses). Con Mercantil Andina y las demás compañías el botón avisa que no se puede, porque no ofrecen esos documentos en su conexión: hay que bajarlos de su portal.',
+          'Hoy se puede con cuatro compañías: ATM (póliza y cuponera), La Equidad (cuponera), Galeno (póliza; pide la rama, y automotores es la 4) y Seguros Rivadavia (póliza y recibos para Pago Fácil o Bapro). En la cuponera se puede elegir hasta qué fecha traer los cupones; sin fecha, la compañía manda los que ella decida (ATM, los próximos 3 meses). Con Mercantil Andina y las demás compañías el botón avisa que no se puede, porque no ofrecen esos documentos en su conexión: hay que bajarlos de su portal.',
           'Para ATM y La Equidad tiene que estar cargada su cuenta en esta computadora (Administración → API Aseguradoras). La cuponera de Equidad se busca por la patente, así que la póliza tiene que tenerla cargada. El archivo no queda guardado en la póliza: se vuelve a pedir cuando haga falta.',
         ],
       },
