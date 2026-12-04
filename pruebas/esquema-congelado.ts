@@ -98,4 +98,6 @@ export const HUELLAS_POR_VERSION: Record<number, string> = {
   40: 'c62883b4298dc0da',
   // La 41 sólo suma índices: la cuota de una póliza en un mes, y las bajas y rechazos por cuota.
   41: '53c3ce9a8cda8e98',
+  // La 42 crea `cotizaciones_hechas`: el registro de lo cotizado en el Multicotizador.
+  42: '20124bf4b046e172',
 }

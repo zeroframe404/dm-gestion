@@ -30,6 +30,13 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.12',
+    fecha: '2026-12-04',
+    cambios: [
+      { tipo: 'corregido', texto: 'Multicotizador → Cotizaciones: en las compañías cuya API no da el listado (Galeno, ATM, Mercantil Andina, Río Uruguay, Rivadavia) sólo aparecía lo que se había guardado como presupuesto. Ahora cada cotización que se hace queda anotada en el VPS y el listado las trae todas, las de todas las sucursales. Vale para lo que se cotice desde esta versión: lo cotizado antes no había quedado guardado en ningún lado.' },
+    ],
+  },
+  {
     version: '18.1.11',
     fecha: '2026-12-04',
     cambios: [

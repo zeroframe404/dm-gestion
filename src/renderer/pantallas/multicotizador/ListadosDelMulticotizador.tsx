@@ -274,7 +274,7 @@ export function Cotizaciones() {
   return (
     <ListadoConFiltros<CotizacionListada>
       titulo="Cotizaciones"
-      descripcion="Las cotizaciones registradas en cada compañía, traídas de su API. Las de compañías sin API, o cuya API no da este listado, salen de los presupuestos guardados en la base del VPS y se marcan con una advertencia."
+      descripcion="Las cotizaciones registradas en cada compañía, traídas de su API. Las de compañías sin API, o cuya API no da este listado, salen de la base del VPS —todo lo que se cotizó desde el Multicotizador, más los presupuestos guardados— y se marcan con una advertencia."
       pedir={pedirCotizaciones}
       vacio="No hay cotizaciones en ese rango."
       tabla={(filas) => (

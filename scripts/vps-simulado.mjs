@@ -1023,6 +1023,18 @@ export class VpsSimulado {
           if (ruta.startsWith('/api/dmg/mensajes'))
             return this.atenderMensajes(pedido.method ?? 'GET', ruta, json, responder, new URLSearchParams(consulta ?? ''))
           if (ruta.startsWith('/api/dmg/vehiculos')) return this.atenderVehiculos(pedido.method ?? 'GET', ruta, json, responder, new URLSearchParams(consulta ?? ''))
+          // El registro de cotizaciones del Multicotizador: upsert por id y lectura por rango.
+          if (ruta === '/api/dmg/cotizaciones') {
+            this.cotizaciones ??= new Map()
+            if (pedido.method === 'POST') {
+              for (const cotizacion of json?.cotizaciones ?? []) if (!this.cotizaciones.has(cotizacion.id)) this.cotizaciones.set(cotizacion.id, cotizacion)
+              return responder(200, { registradas: (json?.cotizaciones ?? []).length })
+            }
+            const busqueda = new URLSearchParams(consulta ?? '')
+            const desde = String(busqueda.get('desde') ?? '')
+            const hasta = String(busqueda.get('hasta') ?? '')
+            return responder(200, { completa: true, cotizaciones: [...this.cotizaciones.values()].filter((c) => c.hechaEn >= desde && c.hechaEn <= hasta) })
+          }
           if (ruta.startsWith('/api/dmg/mi-link'))
             return this.atenderMiLink(pedido.method ?? 'GET', ruta, json, responder, new URLSearchParams(consulta ?? ''), respuesta)
           if (ruta.startsWith('/api/dmg/perfiles'))

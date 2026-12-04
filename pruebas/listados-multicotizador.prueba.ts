@@ -10,6 +10,8 @@ import type { CotizadorDeAseguradora } from '../src/main/multicotizador/asegurad
 import { usarAseguradorasDePrueba } from '../src/main/multicotizador/registro'
 import { cotizacionesDelMulticotizador, emisionesDelMulticotizador } from '../src/main/servicios/listadosDelMulticotizador'
 import { crearPresupuesto } from '../src/main/servicios/presupuestos'
+import { anotarCotizacion } from '../src/main/servicios/registroDeCotizaciones'
+import type { ResultadoDeAseguradora, SolicitudDeCotizacion } from '../src/shared/multicotizador'
 import { usarFuenteDePrueba } from '../src/main/servicios/sincronizacion'
 import type { SesionUsuario } from '../src/shared/tipos'
 import { construirHojaDePrueba } from './hoja-de-prueba'
@@ -122,6 +124,71 @@ test('listados: las cotizaciones sin API salen de los presupuestos, marcadas; la
     autos.filas.map((fila) => fila.origen),
     ['API'],
   )
+})
+
+test('listados: lo cotizado en el multicotizador queda anotado y sale completo en las compañías sin listado por API', async (t) => {
+  t.after(() => {
+    usarAseguradorasDePrueba(null)
+    usarFuenteDePrueba(null)
+    cerrarBaseDeDatos()
+  })
+  await baseImportada()
+  const solicitud = {
+    vehiculo: { tipo: 'AUTO', marca: 'FIAT', modelo: 'PALIO', version: '1.4 ELX', anio: '2007', sumaAsegurada: 6_500_000 },
+    tomador: { nombre: 'Juan', apellido: 'Pérez' },
+  } as unknown as SolicitudDeCotizacion
+  const resultado = (aseguradora: string, nombre: string, estado: 'OK' | 'ERROR' = 'OK'): ResultadoDeAseguradora =>
+    ({
+      aseguradora,
+      nombre,
+      estado,
+      mensaje: null,
+      descripcionVehiculo: 'FIAT PALIO WE 1.4 ELX FIRE 2007',
+      coberturas: estado === 'OK' ? [{ nombre: 'Todo riesgo', premio: 300_000 }, { nombre: 'Terceros completo', premio: 120_000 }] : [],
+      avisos: [],
+      ajustes: [],
+      duracionMs: 1,
+    }) as unknown as ResultadoDeAseguradora
+  const autor = { nombre: 'Daniel Martínez', sucursal: 'Daniel' }
+  // Tres cotizaciones en Galeno (su API no da el listado), una en Equidad (sí lo da) y una que falló.
+  for (let i = 0; i < 3; i++) anotarCotizacion(resultado('GALENO', 'Galeno'), solicitud, autor)
+  anotarCotizacion(resultado('EQUIDAD', 'Equidad'), solicitud, autor)
+  anotarCotizacion(resultado('ATM', 'ATM', 'ERROR'), solicitud, autor)
+
+  usarAseguradorasDePrueba([
+    compania({ id: 'GALENO', nombre: 'Galeno' }),
+    compania({ id: 'ATM', nombre: 'ATM' }),
+    compania({
+      id: 'EQUIDAD',
+      nombre: 'Equidad',
+      async cotizaciones() {
+        return [{ tipo: 'AUTO', numero: '1083313', fecha: fecha(0), tomador: '', vehiculo: 'FIAT PALIO', patente: '', cobertura: '', premio: null, sumaAsegurada: 6_500_000, vigenciaDesde: '', vigenciaHasta: '' }]
+      },
+    }),
+  ])
+
+  // Sin permiso para Presupuestos igual salen: son del propio Multicotizador.
+  const listado = await cotizacionesDelMulticotizador({ desde: fecha(0), hasta: fecha(0), tipo: null }, false)
+  assert.deepEqual(
+    listado.fuentes.map((fuente) => [fuente.nombre, fuente.origen, fuente.filas]),
+    [
+      ['Galeno', 'VPS', 3],
+      ['ATM', 'VPS', 0],
+      // Lo de Equidad ya lo trae su API: lo anotado no se repite.
+      ['Equidad', 'API', 1],
+    ],
+  )
+  const galeno = listado.filas.find((fila) => fila.nombreAseguradora === 'Galeno')!
+  assert.equal(galeno.tomador, 'Pérez Juan')
+  assert.equal(galeno.vehiculo, 'FIAT PALIO WE 1.4 ELX FIRE 2007')
+  assert.equal(galeno.premio, 120_000)
+  assert.equal(galeno.sumaAsegurada, 6_500_000)
+  assert.match(galeno.cobertura, /Terceros completo \(la más barata de 2\)/)
+  assert.match(galeno.motivoVps ?? '', /su API no da el listado de cotizaciones/)
+
+  // Fuera del rango y con el otro tipo de vehículo, no aparecen.
+  assert.equal((await cotizacionesDelMulticotizador({ desde: fecha(-10), hasta: fecha(-1), tipo: null }, false)).filas.filter((fila) => fila.origen === 'VPS').length, 0)
+  assert.deepEqual((await cotizacionesDelMulticotizador({ desde: fecha(0), hasta: fecha(0), tipo: 'MOTO' }, false)).filas.map((fila) => fila.origen), [])
 })
 
 test('listados: sin ninguna API de emisiones, todo sale de la base y cada fila dice por qué', async (t) => {
