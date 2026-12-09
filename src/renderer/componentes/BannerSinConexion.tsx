@@ -29,7 +29,7 @@ export function BannerSinConexion() {
     )
   }
 
-  if (situacion === 'reconectando') {
+  if (situacion === 'reconectando' || situacion === 'conectando') {
     return (
       <div
         role="status"
@@ -37,7 +37,7 @@ export function BannerSinConexion() {
         className="flex items-center justify-center gap-3 bg-amber-500 px-4 py-1.5 text-xs font-semibold text-amber-950"
       >
         <Icono nombre="cargando" tamano={14} className="animate-spin" />
-        <span>Reconectando…</span>
+        <span>{situacion === 'conectando' ? 'Conectando con el servidor…' : 'Reconectando…'}</span>
       </div>
     )
   }

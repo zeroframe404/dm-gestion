@@ -168,7 +168,9 @@ export class CanalEnVivo {
   private readonly opciones: OpcionesDelCanal
   private socket: SocketEnVivo | null = null
   private quien: SesionUsuario | null = null
-  private situacion: SituacionDeConexion = 'sin-conexion'
+  // Arranca en «conectando»: al abrir el programa todavía no se intentó nada, y decir «sin conexión»
+  // antes del primer intento era el cartel rojo que aparecía al ingresar y se iba a los dos segundos.
+  private situacion: SituacionDeConexion = 'conectando'
   private desde = new Date().toISOString()
   private intentos = 0
   /** Cuándo llegó el último frame, sea cual sea: es el único signo de vida que tiene el socket. */
@@ -200,6 +202,9 @@ export class CanalEnVivo {
     this.parar()
     this.quien = quien
     this.intentos = 0
+    // Hasta que el servidor salude (o falle el primer intento) no se sabe si hay conexión: se dice
+    // «conectando» y no «sin conexión», que es lo que quedaba del cierre de sesión anterior.
+    this.cambiarA('conectando')
     this.conectar()
   }
 
@@ -370,7 +375,12 @@ export class CanalEnVivo {
     // decir la verdad desde el primer intento. Un servidor que se está reiniciando, en cambio, se
     // aguanta dos intentos callado.
     const cortoLaRed = esFallaDeRed(this.ultimoErrorDelSocket)
-    this.cambiarA(this.intentos >= INTENTOS_HASTA_SIN_CONEXION || cortoLaRed ? 'sin-conexion' : 'reconectando')
+    // Si todavía no se conectó nunca desde que se ingresó, el intento que falló sin ser la red sigue
+    // siendo «conectando»: no hubo nada que se cortara.
+    const enArranque = this.situacion === 'conectando'
+    this.cambiarA(
+      this.intentos >= INTENTOS_HASTA_SIN_CONEXION || cortoLaRed ? 'sin-conexion' : enArranque ? 'conectando' : 'reconectando',
+    )
     this.programarReconexion()
   }
 
