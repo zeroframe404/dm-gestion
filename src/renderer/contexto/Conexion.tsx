@@ -26,15 +26,18 @@ interface ContextoConexion {
    * barrera de verdad no digan cosas distintas.
    */
   puedeEscribir: boolean
+  /** Si ya contestó el proceso principal: antes de eso `situacion` es un supuesto, no un dato. */
+  listo: boolean
 }
 
 /** Cuánto se sabe antes de que conteste el proceso principal, y lo que ve el Login. Ver arriba. */
-const SIN_CANAL: ContextoConexion = { situacion: 'sin-puente', puedeEscribir: true }
+const SIN_CANAL: ContextoConexion = { situacion: 'sin-puente', puedeEscribir: true, listo: true }
 
 const Contexto = createContext<ContextoConexion>(SIN_CANAL)
 
 export function ProveedorConexion({ children }: { children: ReactNode }) {
   const [situacion, setSituacion] = useState<SituacionDeConexion>('sin-puente')
+  const [listo, setListo] = useState(false)
 
   useEffect(() => {
     let vigente = true
@@ -43,9 +46,13 @@ export function ProveedorConexion({ children }: { children: ReactNode }) {
     // próximo cambio, que con la red caída no llega nunca.
     void window.dm.conexion.estado().then((resultado) => {
       if (vigente && resultado.ok) setSituacion(resultado.datos.situacion)
+      if (vigente) setListo(true)
     })
     const dejarDeEscuchar = window.dm.conexion.alCambiar((nuevo: EstadoDeConexion) => {
-      if (vigente) setSituacion(nuevo.situacion)
+      if (vigente) {
+        setSituacion(nuevo.situacion)
+        setListo(true)
+      }
     })
     return () => {
       vigente = false
@@ -54,8 +61,8 @@ export function ProveedorConexion({ children }: { children: ReactNode }) {
   }, [])
 
   const valor = useMemo<ContextoConexion>(
-    () => ({ situacion, puedeEscribir: situacion === 'conectado' || situacion === 'sin-puente' }),
-    [situacion],
+    () => ({ situacion, puedeEscribir: situacion === 'conectado' || situacion === 'sin-puente', listo }),
+    [situacion, listo],
   )
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>

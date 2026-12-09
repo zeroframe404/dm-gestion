@@ -15,6 +15,7 @@ import {
   type AmbienteMercantil,
   type AmbienteRivadavia,
   type AmbienteRus,
+  type CuentaDeCorreoVisible,
   type EstadoConexionGoogle,
   type EstadoDeMeta,
 } from '../../shared/tipos'
@@ -182,6 +183,16 @@ interface ConfigAsistente {
   actualizadoEn: string
 }
 
+interface ConfigCorreo {
+  servidor: string
+  puerto: number
+  seguro: boolean
+  usuario: string
+  clave: string
+  remitente: string
+  actualizadoEn: string
+}
+
 interface Config {
   google?: ConfigGoogle
   vps?: ConfigVps
@@ -194,6 +205,8 @@ interface Config {
   rus?: ConfigRus
   rivadavia?: ConfigRivadavia
   asistente?: ConfigAsistente
+  /** La cuenta de correo (SMTP) con la que se mandan las pólizas por mail. Es de ESTA computadora. */
+  correo?: ConfigCorreo
   /** La marca configurable (ver `shared/marca.ts`). Cruda: se limpia con `normalizarMarca` al leerla. */
   marca?: unknown
   /** Las sucursales y ramas configurables (ver `shared/catalogos.ts`). Crudo: se limpia con `normalizarCatalogos` al leerlo. */
@@ -1301,4 +1314,57 @@ export function guardarCatalogosEnConfig(catalogos: Catalogos): void {
   const config = leerConfig()
   config.catalogos = catalogos
   escribirConfig(config)
+}
+
+// ---------------------------------------------------------------------------
+// Correo saliente (Pólizas → Obtener pólizas → «Mandar por mail»)
+// ---------------------------------------------------------------------------
+//
+// Es de esta computadora y no un ajuste compartido: no pasa por el VPS, así que la beta y la versión
+// normal no se pisan. La contraseña no vuelve nunca a la pantalla.
+
+function cuentaDeCorreoAVisible(c: ConfigCorreo | undefined): CuentaDeCorreoVisible {
+  return {
+    configurada: Boolean(c?.servidor && c.usuario && c.clave),
+    servidor: c?.servidor ?? '',
+    puerto: c?.puerto ?? 587,
+    seguro: c?.seguro ?? false,
+    usuario: c?.usuario ?? '',
+    remitente: c?.remitente ?? '',
+    tieneClave: Boolean(c?.clave),
+  }
+}
+
+export function cuentaDeCorreoVisible(): CuentaDeCorreoVisible {
+  return cuentaDeCorreoAVisible(leerConfig().correo)
+}
+
+/** La cuenta completa, sólo para el proceso principal. Null si falta algo. */
+export function credencialesDeCorreo(): Omit<ConfigCorreo, 'actualizadoEn'> | null {
+  const c = leerConfig().correo
+  if (!c?.servidor || !c.usuario || !c.clave) return null
+  return { servidor: c.servidor, puerto: c.puerto, seguro: c.seguro, usuario: c.usuario, clave: c.clave, remitente: c.remitente || c.usuario }
+}
+
+export function guardarCuentaDeCorreo(datos: unknown): CuentaDeCorreoVisible {
+  const d = objeto(datos, 'Los datos de la cuenta de correo')
+  const servidor = texto(d.servidor, 'El servidor de correo (SMTP)', 1, 200).trim().toLowerCase()
+  if (!/^[a-z0-9.-]+$/.test(servidor)) throw new ErrorDeNegocio('El servidor de correo tiene que ser un nombre como «smtp.gmail.com».')
+  const puerto = typeof d.puerto === 'number' ? d.puerto : Number(d.puerto)
+  if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) throw new ErrorDeNegocio('El puerto tiene que ser un número (587 o 465 casi siempre).')
+  const usuario = texto(d.usuario, 'El usuario de la cuenta de correo', 1, 200).trim()
+  const remitente = typeof d.remitente === 'string' ? d.remitente.trim().slice(0, 200) : ''
+  if (remitente && !pareceMail(remitente)) throw new ErrorDeNegocio('El remitente tiene que ser una dirección de mail.')
+  const config = leerConfig()
+  const anterior = config.correo
+  const escrita = typeof d.clave === 'string' ? d.clave.trim() : ''
+  const clave = escrita || (anterior && anterior.usuario === usuario && anterior.servidor === servidor ? anterior.clave : '')
+  if (!clave) throw new ErrorDeNegocio('Falta la contraseña de la cuenta de correo (en Gmail, una «contraseña de aplicación»).')
+  config.correo = { servidor, puerto, seguro: Boolean(d.seguro), usuario, clave, remitente, actualizadoEn: new Date().toISOString() }
+  escribirConfig(config)
+  return cuentaDeCorreoAVisible(config.correo)
+}
+
+export function pareceMail(valor: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor.trim())
 }

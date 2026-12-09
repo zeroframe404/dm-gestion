@@ -114,6 +114,22 @@ export function seccionDeCartera(seccion: string | null | undefined): IdSeccionD
   return SECCIONES_CARTERA.find((item) => item.id === seccion)?.id ?? 'planilla'
 }
 
+export type IdSeccionDePolizas = 'ver' | 'obtener'
+
+/**
+ * La sublista de Pólizas: «Ver pólizas» es el listado de siempre (con el alta y la edición) y «Obtener
+ * pólizas» busca a un asegurado y trae el PDF de su póliza desde la API de la compañía.
+ */
+export const SECCIONES_POLIZAS: Array<SeccionDeModulo & { id: IdSeccionDePolizas }> = [
+  { id: 'ver', nombre: 'Ver pólizas', icono: 'lista' },
+  { id: 'obtener', nombre: 'Obtener pólizas', icono: 'nubeBajada' },
+]
+
+/** Todo lo que no sea «obtener» —incluido nulo— es el listado de siempre. */
+export function seccionDePolizas(seccion: string | null | undefined): IdSeccionDePolizas {
+  return seccion === 'obtener' ? 'obtener' : 'ver'
+}
+
 export type IdSeccionDeCobranzas = 'panel' | 'vencimientosCuotas' | 'rechazos' | 'comisionesListado'
 
 /**
@@ -185,8 +201,9 @@ export const MODULOS: Modulo[] = [
     id: 'polizas',
     nombre: 'Pólizas',
     icono: 'polizas',
-    descripcion: 'El listado por póliza, con vigencias, estado y el alta en una sola pantalla.',
+    descripcion: 'El listado por póliza, con vigencias, estado y el alta en una sola pantalla, y el PDF de la póliza traído de la compañía.',
     disponible: true,
+    secciones: SECCIONES_POLIZAS,
   },
   {
     id: 'renovaciones',

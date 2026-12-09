@@ -30,6 +30,16 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.13',
+    fecha: '2026-12-09',
+    cambios: [
+      { tipo: 'corregido', texto: 'Al ingresar ya no aparece «Sin conexión» los primeros segundos: el programa se conecta con el servidor mientras carga, después de poner el usuario, y recién ahí muestra si hay conexión o no. Mientras se conecta dice «Conectando…».' },
+      { tipo: 'agregado', texto: 'Pólizas ahora tiene dos opciones en el menú: «Ver pólizas» (el listado de siempre) y «Obtener pólizas», que busca a un asegurado por nombre, DNI/CUIT, patente o número de póliza y trae el PDF de su póliza directo de la compañía (ATM, Galeno y Rivadavia). Si la compañía no lo permite, avisa «Sin API para obtener la póliza» para buscarla en su web.' },
+      { tipo: 'agregado', texto: 'Con la póliza obtenida se puede descargar el PDF, imprimirlo en la impresora A4, mandarlo por WhatsApp (botón verde) o por mail. Si el asegurado no tiene celular o mail cargado, el botón queda gris y lo dice al pasar el mouse.' },
+      { tipo: 'agregado', texto: 'Administración → Correo: la cuenta de mail de cada computadora para mandar las pólizas por mail, con un botón para mandar un mail de prueba.' },
+    ],
+  },
+  {
     version: '18.1.12',
     fecha: '2026-12-04',
     cambios: [

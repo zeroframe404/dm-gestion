@@ -117,6 +117,11 @@ export interface ApiDm {
     estado: Remota<'almacenamiento:estado'>
     guardarTotal: Remota<'almacenamiento:guardarTotal'>
   }
+  correo: {
+    cuenta: Remota<'correo:cuenta'>
+    guardar: Remota<'correo:guardar'>
+    probar: Remota<'correo:probar'>
+  }
   impresora: {
     estado: Remota<'impresora:estado'>
     guardar: Remota<'impresora:guardar'>
@@ -187,6 +192,13 @@ export interface ApiDm {
     imprimir: Remota<'polizas:imprimir'>
     documentosDeCompania: Remota<'polizas:documentosDeCompania'>
     bajarDocumentoDeCompania: Remota<'polizas:bajarDocumentoDeCompania'>
+    buscarParaObtener: Remota<'polizas:buscarParaObtener'>
+    obtenerDeCompania: Remota<'polizas:obtenerDeCompania'>
+    guardarObtenida: Remota<'polizas:guardarObtenida'>
+    leerObtenida: Remota<'polizas:leerObtenida'>
+    imprimirHojas: Remota<'polizas:imprimirHojas'>
+    whatsappObtenida: Remota<'polizas:whatsappObtenida'>
+    mailObtenida: Remota<'polizas:mailObtenida'>
     adjuntos: Remota<'polizas:adjuntos'>
     adjuntarArchivos: Remota<'polizas:adjuntarArchivos'>
     adjuntar: Remota<'polizas:adjuntar'>

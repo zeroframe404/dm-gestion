@@ -1,6 +1,34 @@
 import type { ContenidoDeAyuda } from '../tipos'
 
 export const AYUDA_POLIZAS: Record<string, ContenidoDeAyuda> = {
+  'polizas.obtener': {
+    clave: 'polizas.obtener',
+    titulo: 'Pólizas → Obtener pólizas',
+    resumen: 'Buscar a un asegurado y traer el PDF de su póliza directo de la compañía, para descargarlo, imprimirlo o mandárselo.',
+    secciones: [
+      {
+        titulo: 'Cómo se usa',
+        parrafos: [
+          'Elegí por qué dato buscar (nombre, DNI/CUIT, patente o número de póliza, o «Todos los datos») y escribí lo que tengas a mano. Aparecen los asegurados que coinciden, cada uno con sus pólizas. Las que dicen «Con API» se pueden traer de la compañía; las que dicen «Sin API» no.',
+          'Al tocar «Obtener póliza» en una póliza «Sin API» sale el aviso «Sin API para obtener la póliza»: la compañía no la entrega por una conexión cargada en el programa, y hay que buscarla en su web de productores.',
+          'En una póliza «Con API» se pide el PDF a la compañía y, una vez que llega, se puede: descargarlo («Descargar PDF», elige dónde guardarlo), imprimirlo (sale por la impresora A4 elegida en Administración → Impresora), mandarlo por WhatsApp o por mail.',
+        ],
+      },
+      {
+        titulo: 'WhatsApp y mail',
+        parrafos: [
+          'El botón verde de WhatsApp abre el chat del asegurado con el mensaje escrito y deja el PDF listo para pegarlo con Ctrl+V (también se abre la carpeta, por si hay que arrastrarlo). Si el asegurado no tiene celular cargado, el botón queda gris y al pasar el mouse dice «Sin celular cargado del cliente».',
+          '«Mandar por mail» manda el PDF al mail del asegurado con la cuenta de Administración → Correo. Si no tiene mail cargado, el botón queda gris y dice «Sin mail cargado del cliente».',
+        ],
+      },
+      {
+        titulo: 'Qué compañías',
+        parrafos: [
+          'Hoy entregan la póliza por API ATM, Galeno y Seguros Rivadavia (ATM y Rivadavia, con su cuenta cargada en API Aseguradoras de esta computadora). Mercantil Andina, La Equidad y Río Uruguay sólo permiten cotizar (y La Equidad, bajar la cuponera), así que sus pólizas salen «Sin API».',
+        ],
+      },
+    ],
+  },
   polizas: {
     clave: 'polizas',
     titulo: 'Pólizas',

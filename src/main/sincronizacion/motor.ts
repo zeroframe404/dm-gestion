@@ -236,7 +236,7 @@ export class MotorDeSincronizacion {
     // terminar, y el indicador tiene que decir lo que le pasa a la persona («no se puede guardar»).
     else if (sinConexion) situacion = 'sin-conexion'
     else if (this.trabajando || this.importando) situacion = 'trabajando'
-    else if (canal === 'reconectando') situacion = 'reconectando'
+    else if (canal === 'reconectando' || canal === 'conectando') situacion = 'reconectando'
     else if (pendientes > 0 || fallidas > 0) situacion = 'pendiente'
     return {
       situacion,

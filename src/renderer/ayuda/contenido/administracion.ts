@@ -330,6 +330,21 @@ export const AYUDA_ADMINISTRACION: Record<string, ContenidoDeAyuda> = {
       },
     ],
   },
+  'administracion.correo': {
+    clave: 'administracion.correo',
+    titulo: 'Administración → Correo',
+    resumen: 'La cuenta de mail con la que esta computadora manda las pólizas a los asegurados desde Pólizas → Obtener pólizas.',
+    secciones: [
+      {
+        titulo: 'Para qué sirve',
+        parrafos: [
+          'El botón «Mandar por mail» de Obtener pólizas manda el PDF de la póliza al mail del asegurado. Para eso el programa necesita una cuenta de correo desde la cual enviarlo: se carga acá, una vez por computadora. No viaja al servidor ni a las otras computadoras.',
+          'Con Gmail: servidor smtp.gmail.com, puerto 465 con la conexión segura tildada, el mail como usuario y una «contraseña de aplicación» (se crea en la cuenta de Google → Seguridad → Contraseñas de aplicaciones). La clave de siempre de Gmail no sirve para esto.',
+          '«Mandar un mail de prueba» manda un mail a la misma cuenta: si llega, ya se pueden mandar pólizas.',
+        ],
+      },
+    ],
+  },
   'administracion.impresora': {
     clave: 'administracion.impresora',
     titulo: 'Administración → Impresora',

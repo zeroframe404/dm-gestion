@@ -459,6 +459,38 @@ function entreFechas(valorIso: string | null, desde: string, hasta: string): boo
   return true
 }
 
+/**
+ * Pólizas → Obtener pólizas: las pólizas cuyo asegurado coincide con el criterio elegido (o con
+ * cualquiera, en «todos»), con las dadas de baja incluidas —la póliza vieja también se puede pedir—.
+ * Tope de 200 para que una búsqueda de dos letras no traiga la cartera entera.
+ */
+export function polizasParaObtener(criterio: 'todos' | 'nombre' | 'documento' | 'patente' | 'poliza', busqueda: string): PolizaDeCliente[] {
+  const termino = normalizarTexto(busqueda)
+  if (!termino) return []
+  const soloDigitos = termino.replace(/\D+/g, '')
+  const hoy = hoyLocal()
+  const crudas = db()
+    .prepare(`${SELECT_POLIZAS} ORDER BY cliente_nombre COLLATE NOCASE, p.activa DESC, p.vigencia_hasta_iso DESC, p.id DESC`)
+    .all({ periodo: periodoAbierto() }) as FilaCrudaPoliza[]
+  const contiene = (valor: string | null) => normalizarTexto(valor).includes(termino)
+  const sinEspacios = (valor: string | null) => normalizarTexto(valor).replace(/[\s.-]+/g, '')
+  const coincide = (fila: FilaCrudaPoliza): boolean => {
+    switch (criterio) {
+      case 'nombre':
+        return contiene(fila.cliente_nombre)
+      case 'documento':
+        return soloDigitos.length > 0 && (fila.documento ?? '').replace(/\D+/g, '').includes(soloDigitos)
+      case 'patente':
+        return sinEspacios(fila.patente).includes(termino.replace(/[\s.-]+/g, ''))
+      case 'poliza':
+        return contiene(fila.numero) || contiene(fila.propuesta) || (soloDigitos.length > 0 && (fila.numero ?? '').replace(/\D+/g, '').includes(soloDigitos))
+      default:
+        return coincideLaBusqueda(fila, termino)
+    }
+  }
+  return crudas.filter(coincide).slice(0, 200).map((fila) => aPoliza(fila, hoy))
+}
+
 /** Se busca por nombre, documento, número de póliza y patente, que es lo que se tiene a mano en el mostrador. */
 function coincideLaBusqueda(fila: FilaCrudaPoliza, busqueda: string): boolean {
   if (!busqueda) return true

@@ -23,6 +23,7 @@ import { ControlRemoto } from './ControlRemoto'
 import { ImportarGoogle } from './ImportarGoogle'
 import { AltaDesdeExcel } from './AltaDesdeExcel'
 import { Impresora } from './Impresora'
+import { Correo } from './Correo'
 import { Permisos } from './Permisos'
 import { RedesSociales } from './RedesSociales'
 import { RegistroDeMensajes } from './RegistroDeMensajes'
@@ -58,6 +59,7 @@ type IdSeccion =
   | 'vehiculos'
   | 'controlremoto'
   | 'acerca'
+  | 'correo'
 
 export function Administracion() {
   const usuario = useUsuarioActual()
@@ -96,6 +98,9 @@ export function Administracion() {
     // la PC del mostrador delante, y quien cobra es quien necesita apagarla, cambiarla o dejar de
     // gastar papel sin esperar a un administrador.
     lista.push({ id: 'impresora', nombre: 'Impresora', icono: 'impresora', ayuda: 'administracion.impresora' })
+    // La cuenta de correo de esta computadora para mandar pólizas por mail: lleva una contraseña, así
+    // que sólo la configuran los administradores.
+    if (usuario.rol !== 'EMPLEADO') lista.push({ id: 'correo', nombre: 'Correo', icono: 'enviar', ayuda: 'administracion.correo' })
     // Y forzar una sincronización, por si la automática falla: es el jueves a la mañana con gente en
     // el mostrador y una cuota que se cargó ayer en otra sucursal y no aparece.
     lista.push({ id: 'sincronizar', nombre: 'Sincronizar', icono: 'nube', ayuda: 'administracion.sincronizar' })
@@ -154,6 +159,7 @@ export function Administracion() {
         {seccion === 'registromensajes' && <RegistroDeMensajes />}
         {seccion === 'companias' && <Companias />}
         {seccion === 'impresora' && <Impresora />}
+        {seccion === 'correo' && <Correo />}
         {seccion === 'sincronizar' && <SincronizarTodo />}
         {seccion === 'basededatos' && <BaseDeDatos />}
         {seccion === 'almacenamiento' && <AlmacenamientoEnNube />}
