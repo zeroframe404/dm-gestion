@@ -16,6 +16,8 @@ export interface Alerta {
   diasParaVencer: number | null
   /** Último día en que la compañía sigue cubriendo, 'AAAA-MM-DD'; null si no se puede calcular. */
   finCobertura: string | null
+  /** Si arrastra cuotas impagas de meses anteriores, el período 'AAAA-MM' de la más vieja. */
+  debeDesde?: string
 }
 
 export interface DatosDeAlerta {
@@ -36,6 +38,21 @@ export interface DatosDeAlerta {
   imputada?: boolean
   /** true si la fila tiene un pago adelantado esperando que alguien lo impute. */
   adelantoPendiente?: boolean
+  /**
+   * Las cuotas de meses anteriores de la misma póliza que siguen impagas (`FilaCartera.deudaAnterior`).
+   * Con alguna ya vencida, la fila dice «Debe desde …» y toma el color de la más atrasada: los meses
+   * van encadenados y un cliente que debe noviembre no está «al día» en diciembre.
+   */
+  deudaAnterior?: ReadonlyArray<CuotaAnteriorImpaga>
+}
+
+/** Lo mínimo de una cuota anterior impaga que el semáforo necesita mirar. */
+export interface CuotaAnteriorImpaga {
+  /** 'AAAA-MM' */
+  periodo: string
+  diaVencimiento: number | null
+  /** La agencia ya la imputó a la compañía; falta que el cliente la pague. */
+  imputada?: boolean
 }
 
 export const DIAS_COBERTURA_POR_DEFECTO = 30
@@ -100,7 +117,50 @@ export function fechaDeVencimiento(periodo: string, diaVencimiento: number | nul
 const SIN_ALERTA: Alerta = { color: 'neutro', etiqueta: '', detalle: 'Todavía falta para el vencimiento.', diasParaVencer: null, finCobertura: null }
 
 /**
- * Calcula el color de la fila. El orden importa:
+ * Calcula el color de la fila, con lo que la póliza arrastra de los meses anteriores.
+ *
+ * Si debe alguna cuota anterior ya vencida, manda la deuda: la etiqueta dice desde qué mes debe
+ * («Debe desde nov») y el color es el más urgente entre el de la cuota más atrasada y el de la de
+ * este mes. El detalle cuenta las dos cosas. `diasParaVencer` y `finCobertura` siguen siendo los de la
+ * cuota de ESTE mes: con ellos cuentan los contadores del tablero («Vencen hoy», «A avisar»…).
+ */
+export function calcularAlerta(datos: DatosDeAlerta, hoy: string): Alerta {
+  const delMes = alertaDelMes(datos, hoy)
+  const deuda = (datos.deudaAnterior ?? [])
+    .map((cuota) => ({ ...cuota, vencimiento: fechaDeVencimiento(cuota.periodo, cuota.diaVencimiento) }))
+    .filter((cuota): cuota is CuotaAnteriorImpaga & { vencimiento: string } => cuota.periodo < datos.periodo && cuota.vencimiento !== null && cuota.vencimiento < hoy)
+    .sort((a, b) => a.periodo.localeCompare(b.periodo))
+  const masVieja = deuda[0]
+  if (!masVieja) return delMes
+
+  const deLaMasVieja = alertaDelMes(
+    { periodo: masVieja.periodo, diaVencimiento: masVieja.diaVencimiento, pagada: false, formaPago: null, diasCobertura: datos.diasCobertura },
+    hoy,
+  )
+  const color = ORDEN_COLORES.indexOf(deLaMasVieja.color) <= ORDEN_COLORES.indexOf(delMes.color) ? deLaMasVieja.color : delMes.color
+  const cuales = deuda.map((cuota) => `${nombreDePeriodo(cuota.periodo).toLowerCase()} (venció el ${cuota.vencimiento}${cuota.imputada ? ', imputada' : ''})`)
+  const cuantas = deuda.length === 1 ? 'Debe 1 cuota de un mes anterior' : `Debe ${deuda.length} cuotas de meses anteriores`
+  const detalleDelMes = delMes.detalle ? ` Este mes: ${delMes.detalle}` : ''
+  return {
+    color,
+    etiqueta: `Debe desde ${mesCorto(masVieja.periodo, datos.periodo)}`,
+    detalle: `${cuantas}: ${cuales.join(', ')}.${detalleDelMes}`,
+    diasParaVencer: delMes.diasParaVencer,
+    finCobertura: delMes.finCobertura,
+    debeDesde: masVieja.periodo,
+  }
+}
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+/** '2026-11' → 'nov'; si es de otro año que la planilla que se mira, 'dic 25'. */
+function mesCorto(periodo: string, periodoDeLaPlanilla: string): string {
+  const mes = MESES_CORTOS[Number(periodo.slice(5, 7)) - 1] ?? periodo
+  return periodo.slice(0, 4) === periodoDeLaPlanilla.slice(0, 4) ? mes : `${mes} ${periodo.slice(2, 4)}`
+}
+
+/**
+ * El color de la cuota de un mes, sola. El orden importa:
  *  1. pagada             → verde
  *  1b. adelanto sin imputar / imputada sin cobrar → violeta (hay un pago dando vueltas, no una deuda con la compañía)
  *  2. débito automático  → azul
@@ -110,7 +170,7 @@ const SIN_ALERTA: Alerta = { color: 'neutro', etiqueta: '', detalle: 'Todavía f
  *  6. venció pero todavía corre la cobertura financiera → amarillo (naranja el último día)
  *  7. venció y se terminó la cobertura → rojo
  */
-export function calcularAlerta(datos: DatosDeAlerta, hoy: string): Alerta {
+function alertaDelMes(datos: DatosDeAlerta, hoy: string): Alerta {
   if (datos.pagada) {
     return { color: 'verde', etiqueta: 'Al día', detalle: 'La cuota de este mes está paga.', diasParaVencer: null, finCobertura: null }
   }

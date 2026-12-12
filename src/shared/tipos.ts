@@ -844,6 +844,14 @@ export interface FilaCartera {
   pagoAdelantado: PagoAdelantadoDeFila | null
   /** Si desde esta fila se adelantó la cuota del mes siguiente, cuándo y cuánto. null si no. */
   adelantoSiguiente: AdelantoSiguienteDeFila | null
+  /**
+   * Las cuotas de meses ANTERIORES de esta misma póliza que siguen impagas, de la más vieja a la más
+   * nueva. Es lo que hace que los meses estén encadenados: si noviembre quedó sin pagar, la fila de
+   * diciembre dice «Debe desde nov» en vez de sólo «Vence en 5 d». Vacío si no debe nada de antes.
+   * Sólo la llena la planilla del mes (y la fila que se devuelve al editarla); en Mora y Deudores
+   * cada mes ya es su propia fila.
+   */
+  deudaAnterior: CuotaAdeudada[]
 
   /** Datos que no entran en la tabla pero sí en el panel de detalle. */
   email: string | null
@@ -993,6 +1001,23 @@ export interface DatosDeAdelanto {
   /** Importe de la cuota adelantada. Vacío = la cuota de la fila. */
   importe: string
   modo: ModoDeAdelanto
+}
+
+/**
+ * Una cuota de un mes ANTERIOR que la misma póliza sigue debiendo (ver `FilaCartera.deudaAnterior`):
+ * vencida, sin fecha en CUANDO PAGO y sin pago registrado. Es la misma regla que la Mora.
+ */
+export interface CuotaAdeudada {
+  filaId: string
+  /** 'AAAA-MM' */
+  periodo: string
+  diaVencimiento: number
+  /** 'AAAA-MM-DD' */
+  vencimiento: string
+  cuota: string | null
+  cuotaMonto: number | null
+  /** La agencia ya se la pagó a la compañía; falta que el cliente la pague. */
+  imputada: boolean
 }
 
 /** Un pago adelantado que espera a una fila de la planilla (ver `FilaCartera.pagoAdelantado`). */

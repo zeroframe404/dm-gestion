@@ -58,6 +58,14 @@ export const AYUDA_CARTERA: Record<string, ContenidoDeAyuda> = {
         ],
       },
       {
+        titulo: 'Los meses van encadenados: «Debe desde …»',
+        parrafos: [
+          'Cada mes es su propia pestaña, pero la deuda no se queda en su mes. Si un cliente no pagó noviembre, en la planilla de diciembre su alerta dice «Debe desde nov» en vez de sólo «Vence en 5 d»: así nadie lo toma por un cliente al día. Si debe varios meses dice desde el más viejo, y si es de otro año lo aclara («Debe desde dic 25»).',
+          'El color es el de la cuota más atrasada: rojo si a esa ya se le terminó la cobertura de la compañía, amarillo o naranja si todavía la cubre. Al pasar el mouse por la alerta dice qué meses debe y cómo viene la cuota de este mes, y en el detalle de la fila aparecen con su importe. Aunque pague el mes nuevo, la alerta sigue hasta que se cobre lo de antes, desde la pestaña de ese mes o con «Registrar pago» en la ficha del cliente.',
+          'El contador «Deben meses anteriores» junta a todos los que arrastran cuotas de otros meses. La regla es la misma de la Mora: cuenta una cuota vencida sin fecha en CUANDO PAGO y sin pago registrado; las de débito automático no cuentan, porque se cobran solas. Los meses se enganchan por la póliza.',
+        ],
+      },
+      {
         titulo: 'Elegir qué columnas se ven',
         parrafos: [
           'La planilla tiene veintitrés columnas y nadie las usa todas al mismo tiempo. Con el botón «Columnas», al lado de los filtros, se apagan las que no hacen falta: quedan tildadas las que se ven y se destildan las demás. Lo que elijas se guarda en esa computadora —no en tu usuario ni en la agencia—, así que la notebook del mostrador puede quedar con seis columnas y el monitor de la oficina con todas. «Mostrar todas» las vuelve a prender.',
