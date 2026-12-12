@@ -75,7 +75,20 @@ export function leerRespuestaDeReporte(respuesta: NodoXml): ReporteDeAtm {
   const pdf = Buffer.from(base64, 'base64')
   // Un PDF empieza con «%PDF»: si no, lo que llegó es otra cosa (un error escrito como archivo).
   if (pdf.subarray(0, 4).toString('latin1') !== '%PDF') throw new ErrorDeAtm('ATM mandó un archivo que no es un PDF.', false)
+  if (pdfEnBlanco(pdf)) {
+    throw new ErrorDeAtm('ATM devolvió el documento en blanco (sin contenido). Suele pasar con la sección equivocada o con una póliza que ATM todavía no tiene lista para imprimir; probá de nuevo en un rato.', false)
+  }
   return { nombre: textoDe(respuesta, 'nombre') || 'documento.pdf', pdf }
+}
+
+/**
+ * ATM a veces contesta «aceptado» con un PDF válido pero de una página vacía (≈850 bytes, sin tipografías ni
+ * imágenes). Se lo trata como «no encontrada» para que se pruebe la otra sección en vez de guardar una hoja blanca.
+ */
+export function pdfEnBlanco(pdf: Buffer): boolean {
+  if (pdf.length > 5000) return false
+  const texto = pdf.toString('latin1')
+  return /\/Type\s*\/Page(?![s\w])/.test(texto) && !/\/Font|\/XObject/.test(texto)
 }
 
 export async function pedirReporteAtm(cliente: ClienteAtm, pedido: PedidoDeReporteAtm): Promise<ReporteDeAtm> {
