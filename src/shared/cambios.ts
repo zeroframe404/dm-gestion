@@ -37,6 +37,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
       { tipo: 'agregado', texto: 'Pólizas ahora tiene dos opciones en el menú: «Ver pólizas» (el listado de siempre) y «Obtener pólizas», que busca a un asegurado por nombre, DNI/CUIT, patente o número de póliza y trae el PDF de su póliza directo de la compañía (ATM, Galeno y Rivadavia). Si la compañía no lo permite, avisa «Sin API para obtener la póliza» para buscarla en su web.' },
       { tipo: 'agregado', texto: 'Con la póliza obtenida se puede descargar el PDF, imprimirlo en la impresora A4, mandarlo por WhatsApp (botón verde) o por mail. Si el asegurado no tiene celular o mail cargado, el botón queda gris y lo dice al pasar el mouse.' },
       { tipo: 'agregado', texto: 'Administración → Correo: la cuenta de mail de cada computadora para mandar las pólizas por mail, con un botón para mandar un mail de prueba.' },
+      { tipo: 'corregido', texto: 'Pólizas → «De la compañía»: a veces ATM mandaba la póliza como una hoja en blanco y se guardaba igual. Ahora se detecta, se prueba con la otra sección (autos/motos) y, si sigue vacía, avisa que ATM la devolvió en blanco en vez de guardar un PDF vacío.' },
     ],
   },
   {
