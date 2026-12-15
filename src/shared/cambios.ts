@@ -33,6 +33,8 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     version: '18.1.14',
     fecha: '2026-12-15',
     cambios: [
+      { tipo: 'corregido', texto: 'Los datos ya no quedan distintos entre computadoras. Pasaba cuando otra sucursal cambiaba un mes anterior con esta computadora apagada, cuando dos personas tocaban la misma fila casi a la vez, o cuando un cambio propio había quedado sin poder subir. Al ingresar, el programa ahora compara todas las planillas con el servidor.' },
+      { tipo: 'corregido', texto: 'La primera vez que se abre esta versión, la computadora revisa su copia completa y trae lo que le haya quedado viejo. Ese primer ingreso puede tardar un poco más.' },
       { tipo: 'agregado', texto: 'Cartera → Planilla del mes: si el mes se cerró por error, el super administrador tiene el botón «Deshacer cierre». Saca el mes que se acababa de abrir y la planilla vuelve al mes anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada (pagos, avisos, bajas o cambios): si ya hay algo, el programa lo dice y no deja, para no perder trabajo. Se hace desde la computadora donde se cerró, con conexión, y después el mes se puede volver a cerrar.' },
     ],
   },

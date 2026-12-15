@@ -112,9 +112,9 @@ export function fuenteGoogleDirecta(): FuenteGoogleSheets | null {
  * Corre la importación que incorpora filas nuevas. Sin `pestanas` es la completa (lo que sabe crear
  * clientes, vehículos y pólizas a partir de la hoja); con `pestanas` (12.7) se guardan sólo ésas.
  */
-async function importarTodo(pestanas?: string[]): Promise<void> {
+async function importarTodo(pestanas?: string[]): Promise<boolean> {
   const fuente = crearFuente()
-  if (!fuente) return
+  if (!fuente) return false
   // Con «Reimportar la base» andando no se arranca otra encima (12.7): las dos escribirían la misma
   // base y la misma hoja a la vez. Se saltea; si las filas siguen sin conocerse, la próxima bajada
   // vuelve a pedirla. Y mientras ésta corre, es el botón el que se rechaza (ver `iniciarImportacion`).
@@ -122,7 +122,7 @@ async function importarTodo(pestanas?: string[]): Promise<void> {
   if (yaCorriendo) {
     const cual = yaCorriendo === 'manual' ? 'hay una importación manual en curso' : 'la anterior todavía está corriendo'
     anotarEvento('bajada', `La importación automática se salteó: ${cual}. Se vuelve a intentar en la próxima bajada.`)
-    return
+    return false
   }
   const { id } = db()
     .prepare(`INSERT INTO importaciones (iniciada_en, estado) VALUES (?, 'EN_CURSO') RETURNING id`)
@@ -134,7 +134,7 @@ async function importarTodo(pestanas?: string[]): Promise<void> {
   const reserva = reservarImportacionAutomatica(id)
   if (!reserva) {
     db().prepare(`UPDATE importaciones SET estado = 'CANCELADA', terminada_en = ? WHERE id = ?`).run(ahoraIso(), id)
-    return
+    return false
   }
   try {
     const informe = await ejecutarImportacion({ db: db(), fuente, importacionId: id, soloPestanas: pestanas, estaCancelada: reserva.estaCancelada })
@@ -171,6 +171,7 @@ async function importarTodo(pestanas?: string[]): Promise<void> {
         console.error('[sincronizacion] No se pudieron reparar los siniestros sin cliente:', error)
       }
     }
+    return informe.estado !== 'FALLIDA' && informe.estado !== 'CANCELADA'
   } finally {
     reserva.liberar()
   }
