@@ -91,6 +91,7 @@ export const AYUDA_CARTERA: Record<string, ContenidoDeAyuda> = {
         titulo: 'Cerrar el mes',
         parrafos: [
           'El botón «Cerrar mes» (visible para todos menos el rol Usuario) abre el mes siguiente con las pólizas que correspondan, y deja el mes actual como archivo de sólo lectura. Es una acción de fin de mes, no algo que se toque todos los días.',
+          'Si se cerró por error, el super administrador tiene el botón «Deshacer cierre» (arriba de «Cerrar mes», mirando el mes abierto). Saca el mes que se acababa de abrir y la planilla vuelve al anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada: si ya hay pagos, avisos, bajas o cambios, el programa lo dice y no deja, porque se perderían. Necesita conexión y se hace desde la computadora donde se cerró. Después el mes se puede volver a cerrar.',
         ],
       },
     ],

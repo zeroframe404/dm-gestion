@@ -20,10 +20,12 @@ import {
   interpretarFecha,
   interpretarFechaDePeriodo,
   interpretarNumero,
+  letraColumna,
   limpiar,
 } from '../importacion/normalizar'
 import { db, type BaseDeDatos } from '../db/base'
 import { anotarEvento } from './cola'
+import { esCierreDeshecho } from './cierresDeshechos'
 import { repiteEncabezados } from '../importacion/encabezados'
 import { esPestanaDeAnexos, guardarAnexoDeLaHoja } from './anexos'
 import { refrescarLayoutSiCambio } from './columnas'
@@ -61,6 +63,11 @@ export interface ResultadoBajada {
    * sólo en el instante en que se anotó el evento.
    */
   pestanasVaciasIgnoradas: string[]
+  /**
+   * Pestañas que se leyeron pero NO quedaron iguales a la base: alguna fila se salteó por tener cambios
+   * locales sin subir, o la importación de sus filas nuevas no corrió. No se pueden dar por vistas.
+   */
+  pestanasIncompletas: string[]
   llamadas: number
 }
 
@@ -387,6 +394,7 @@ export async function bajarCambios(
     necesitaImportacion: false,
     pestanasConFilasNuevas: [],
     pestanasVaciasIgnoradas: [],
+    pestanasIncompletas: [],
     llamadas: 0,
   }
   const aLeer = titulos.filter((t) => contexto.porTitulo.has(t))
@@ -484,10 +492,15 @@ function aplicarPestana(
       vistas.add(id)
       // Con cambios locales sin subir, esta fila no se toca: bajarla ahora los pisaría. Queda para el
       // ciclo siguiente, cuando su entrada de la cola ya haya viajado.
-      if (filasBloqueadas.has(id)) continue
-
       const conocida = conocidas.get(id)
       const huella = huellaDeFila(celdas, columnaId)
+      if (filasBloqueadas.has(id)) {
+        // Si además cambió en la base, la pestaña no quedó al día: se anota para no darla por vista.
+        if (conocida?.huella !== huella && !resultado.pestanasIncompletas.includes(pestana.titulo)) {
+          resultado.pestanasIncompletas.push(pestana.titulo)
+        }
+        continue
+      }
       if (!conocida) {
         // Tiene _ID pero no la conocemos: vino de otra computadora. La incorpora la importación… salvo
         // que sea un adjunto o un comentario (12.6): ésos se guardan acá mismo, así un comentario
@@ -548,8 +561,14 @@ function aplicarPestana(
         aplicarOpcionesDePresupuesto(id, valorDe('opciones_json'), valorDe('opciones'))
       }
       // Las columnas sin mapeo también se guardan: los datos crudos son la red de seguridad.
+      // Con un título repetido (COMPAÑIA está dos veces en la planilla) la segunda columna no puede pisar
+      // a la primera: va con su letra, igual que en `crudo()` del importador.
+      const clavesUsadas = new Set<string>()
       encabezados.forEach((encabezado, i) => {
-        if (encabezado && i !== columnaId) nuevos[encabezado] = limpiar(celdas[i])
+        if (!encabezado || i === columnaId) return
+        const clave = clavesUsadas.has(encabezado) ? `${encabezado} (${letraColumna(i)})` : encabezado
+        clavesUsadas.add(clave)
+        nuevos[clave] = limpiar(celdas[i])
       })
       // Un adjunto o un comentario cuya fila cambió (12.7: la computadora que subió el archivo anota
       // cuándo llegó al servidor) se vuelve a guardar entero: sus tablas no están en DESTINOS.
@@ -569,7 +588,8 @@ function aplicarPestana(
     // corre después y sobre lo que la bajada ya dejó marcado.
     const presentes = [...conocidas.values()].filter((c) => c.en_la_hoja === 1).length
     const { pestanasVaciasAvisadas } = memoria()
-    if (vistas.size === 0 && presentes > 1) {
+    // Salvo que sea un cierre de mes que el super administrador deshizo a propósito (ver `cierresDeshechos.ts`).
+    if (vistas.size === 0 && presentes > 1 && !esCierreDeshecho(pestana.titulo)) {
       // El aviso viaja SIEMPRE en el resultado; en la bitácora se repite cada tanto, no una sola vez.
       if (!resultado.pestanasVaciasIgnoradas.includes(pestana.titulo)) resultado.pestanasVaciasIgnoradas.push(pestana.titulo)
       const ultimoAviso = pestanasVaciasAvisadas.get(pestana.titulo) ?? 0

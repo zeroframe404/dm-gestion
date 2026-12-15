@@ -217,6 +217,8 @@ import type {
   PlantillaAviso,
   ResultadoDeReactivacion,
   ResumenCierreDeMes,
+  ResumenDeshacerCierre,
+  EstadoDelCierreDeMes,
   // Avisos de rechazo del débito automático.
   AvisosDeRechazos,
   DatosDeRechazo,
@@ -453,6 +455,10 @@ export interface Canales {
   /** `periodo`: un mes puntual, `null` las bajas sin mes y `''` TODAS las bajas de cualquier mes. */
   'cartera:bajas': (periodo: string | null) => Resultado<FilaBaja[]>
   'cartera:cerrarMes': () => Resultado<ResumenCierreDeMes>
+  /** Si el último cierre de mes se puede deshacer y, si no, por qué. Sólo para el super administrador. */
+  'cartera:estadoDelCierre': () => Resultado<EstadoDelCierreDeMes>
+  /** Vuelve atrás el último «Cerrar mes»: saca el mes que abrió. Sólo el super administrador. */
+  'cartera:deshacerCierre': () => Resultado<ResumenDeshacerCierre>
   'cartera:historialDeFila': (filaId: string) => Resultado<EntradaHistorial[]>
   /**
    * Deshace una entrada del historial (una edición de celda o un aviso marcado a mano) y devuelve la
