@@ -30,6 +30,7 @@ import { usePuedeEditar } from '../../contexto/Permisos'
 import { useBloqueoDe, useReportarFoco } from '../../contexto/Presencia'
 import { useUsuarioActual } from '../../contexto/Sesion'
 import { DialogoBaja } from './DialogoBaja'
+import { DialogoDeshacerCierre } from './DialogoDeshacerCierre'
 import { DialogoPago } from './DialogoPago'
 import { PanelDetalle } from './PanelDetalle'
 import { TablaVirtual, type ColumnaTabla } from '../../componentes/TablaVirtual'
@@ -248,6 +249,8 @@ export function PlanillaDelMes() {
   const usuario = useUsuarioActual()
   const puedeEditarCartera = usePuedeEditar('cartera')
   const puedeCerrarMes = usuario.rol !== 'EMPLEADO' && puedeEditarCartera
+  // Sólo el super administrador puede volver atrás un cierre hecho por error.
+  const puedeDeshacerCierre = usuario.rol === 'SUPER_ADMIN' && puedeEditarCartera
 
   const [datos, setDatos] = useState<DatosPlanilla | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -260,6 +263,7 @@ export function PlanillaDelMes() {
   const [bajaDe, setBajaDe] = useState<FilaCartera | null>(null)
   const [rechazoDe, setRechazoDe] = useState<FilaCartera | null>(null)
   const [cerrando, setCerrando] = useState(false)
+  const [deshaciendoCierre, setDeshaciendoCierre] = useState(false)
 
   /**
    * `enSilencio` es la recarga que dispara el aviso en vivo cuando otra sucursal tocó este mes: no
@@ -676,6 +680,11 @@ export function PlanillaDelMes() {
           <Boton icono="cargando" onClick={() => void cargar(datos.periodo)} disabled={cargando}>
             Actualizar
           </Boton>
+          {puedeDeshacerCierre && datos.periodos.length > 1 && datos.periodos[0]?.periodo === datos.periodo && (
+            <Boton escribe icono="cerrar" onClick={() => setDeshaciendoCierre(true)} title="Vuelve atrás el último «Cerrar mes» si todavía no se cargó nada en el mes nuevo">
+              Deshacer cierre
+            </Boton>
+          )}
           {puedeCerrarMes && (
             <Boton escribe variante="primario" icono="mas" onClick={() => void cerrarMes()} cargando={cerrando}>
               Cerrar mes
@@ -922,6 +931,16 @@ export function PlanillaDelMes() {
         </p>
       </Dialogo>
 
+      <DialogoDeshacerCierre
+        abierto={deshaciendoCierre}
+        alCerrar={() => setDeshaciendoCierre(false)}
+        alDeshacer={(periodo, filasSacadas) => {
+          setDeshaciendoCierre(false)
+          setSeleccionada(null)
+          setAviso(`Se deshizo el cierre: se sacaron ${filasSacadas} filas y la planilla volvió a ${nombreDePeriodo(periodo)}.`)
+          void cargar(periodo)
+        }}
+      />
       <DialogoPago
         fila={pagoDe}
         mediosDePago={datos.catalogos.mediosDePago}

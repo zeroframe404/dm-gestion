@@ -62,6 +62,7 @@ import {
 import { clasificarPestanas, periodoDesdeTextoDeMes, revisarCoherenciaDePeriodos, type PestanaClasificada } from './pestanas'
 import { huellaDeFila } from '../sincronizacion/hoja'
 import { guardarAnexoDeLaHoja } from '../sincronizacion/anexos'
+import { esCierreDeshecho } from '../sincronizacion/cierresDeshechos'
 import { alDesaparecerDeLaHoja, alLlegarUnaBaja, cuotaDelMesDeLaBaja, filasConCambiosSinSubir } from '../servicios/filas'
 import {
   estadoDeLeadDesdeTexto,
@@ -1779,7 +1780,7 @@ class TrabajoDeImportacion {
         // Una pestaña que vuelve sin NINGUNA fila con _ID cuando la base le conocía filas en la hoja no
         // son cien borrados a la vez: es un respaldo restaurado o una pestaña recreada. Darlas de baja
         // sacaría las cuotas del mes de todas las pólizas de golpe; se deja todo como está y se avisa.
-        if (filasConIdLeido === 0 && desaparecidas.length > 0) {
+        if (filasConIdLeido === 0 && desaparecidas.length > 0 && !esCierreDeshecho(p.titulo)) {
           // Dos casos distintos, y al usuario le importa cuál: la pestaña vacía de verdad (respaldo
           // restaurado, pestaña recreada) y la pestaña LLENA pero sin _ID (alguien pegó los datos sin
           // la columna, o le borró el encabezado). En la segunda las filas que se acaban de leer se

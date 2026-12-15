@@ -1286,6 +1286,25 @@ export interface ResumenCierreDeMes {
   adelantosPendientes: number
 }
 
+/** Si el último cierre de mes se puede deshacer, y si no, por qué (ver `estadoDelCierre`). */
+export interface EstadoDelCierreDeMes {
+  /** El mes abierto, el que se sacaría. null si no hay ninguna planilla. */
+  periodo: string | null
+  /** El mes al que se volvería. null si no hay uno anterior. */
+  anterior: string | null
+  /** Cuántas filas tiene el mes que se sacaría. */
+  filas: number
+  puede: boolean
+  /** Lo que lo impide, escrito para la persona (vacío si `puede`). */
+  motivos: string[]
+}
+
+export interface ResumenDeshacerCierre {
+  /** El mes que quedó abierto: el anterior al que se sacó. */
+  periodo: string
+  filasSacadas: number
+}
+
 export interface FilaRiesgoVario {
   id: number
   filaId: string
