@@ -416,6 +416,52 @@ test('cerrar el mes abre el siguiente con las pólizas activas y sin los pagos d
   cerrarBaseDeDatos()
 })
 
+test('los meses van encadenados: la fila del mes nuevo trae lo que la póliza dejó sin pagar en los anteriores', async () => {
+  await carteraDePrueba()
+  // En agosto no pagaron Suárez (transferencia), Rodríguez (cuponera) ni Martínez (débito que no entró).
+  const agosto = planillaDelMes(null)
+  const suarezAgosto = buscar(agosto.filas, CLIENTES.suarez.nombre)
+  assert.deepEqual(suarezAgosto.deudaAnterior, [], 'agosto es su primer mes: no arrastra nada')
+
+  cerrarMes(DANIEL)
+  const septiembre = planillaDelMes('2026-09')
+
+  const suarez = buscar(septiembre.filas, CLIENTES.suarez.nombre)
+  assert.deepEqual(
+    suarez.deudaAnterior.map((c) => c.periodo),
+    ['2026-08'],
+    'septiembre sabe que agosto sigue impago',
+  )
+  assert.equal(suarez.deudaAnterior[0]!.filaId, suarezAgosto.filaId)
+  assert.equal(suarez.deudaAnterior[0]!.cuota, suarezAgosto.cuota)
+  assert.deepEqual(buscar(septiembre.filas, CLIENTES.rodriguez.nombre).deudaAnterior.map((c) => c.periodo), ['2026-08'])
+  // El débito automático se cobra solo: no se lo persigue, igual que en la Mora.
+  assert.deepEqual(buscar(septiembre.filas, CLIENTES.martinez.nombre).deudaAnterior, [])
+  // El que pagó agosto no debe nada.
+  assert.deepEqual(buscar(septiembre.filas, CLIENTES.gonzalez.nombre).deudaAnterior, [])
+
+  // El semáforo de septiembre lo dice con el mes.
+  const alerta = calcularAlerta(
+    { periodo: suarez.periodo, diaVencimiento: suarez.diaVencimientoNumero, pagada: false, formaPago: suarez.formaPago, diasCobertura: suarez.diasCobertura, deudaAnterior: suarez.deudaAnterior },
+    planillaDelMes('2026-09').hoy,
+  )
+  assert.equal(alerta.etiqueta, 'Debe desde ago')
+
+  // Editar una celda de septiembre devuelve la fila con la deuda: la pantalla no la pierde al reemplazarla.
+  const editada = editarCelda(suarez.filaId, 'obsPago', 'DEBE AGOSTO', DANIEL)
+  assert.deepEqual(editada.deudaAnterior.map((c) => c.periodo), ['2026-08'])
+
+  // Cobrar agosto (desde su pestaña) saca la deuda de septiembre.
+  registrarPago(suarezAgosto.filaId, { fecha: '2026-09-15', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
+  assert.deepEqual(buscar(planillaDelMes('2026-09').filas, CLIENTES.suarez.nombre).deudaAnterior, [])
+
+  // Y cobrar septiembre no tapa lo de antes: Rodríguez paga septiembre, pero agosto sigue debiéndose.
+  const rodriguez = buscar(septiembre.filas, CLIENTES.rodriguez.nombre)
+  const pagada = registrarPago(rodriguez.filaId, { fecha: '2026-09-15', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
+  assert.equal(pagada.pagoRegistrado, true)
+  assert.deepEqual(pagada.deudaAnterior.map((c) => c.periodo), ['2026-08'])
+})
+
 test('un mes cerrado sigue siendo de lectura y escritura para un administrador, y de sólo lectura para un empleado', async () => {
   const db = await carteraDePrueba()
   insertarUsuario(db, ANA)

@@ -264,6 +264,8 @@ import {
   guardarMeta,
   borrarClaveDelAsistente,
   guardarClaveDelAsistente,
+  cuentaDeCorreoVisible,
+  guardarCuentaDeCorreo,
 } from './servicios/config'
 import {
   aniosDeLaLinea,
@@ -315,6 +317,16 @@ import {
   tiposDeUsoGaleno,
 } from './servicios/galeno'
 import { bajarDocumentoDeCompania, documentosDeCompaniaDePoliza } from './servicios/documentosDeCompania'
+import {
+  buscarParaObtener,
+  guardarPolizaObtenida,
+  imprimirHojas,
+  leerPolizaObtenida,
+  mailPolizaObtenida,
+  obtenerDeCompania,
+  probarCuentaDeCorreo,
+  whatsappPolizaObtenida,
+} from './servicios/obtenerPolizas'
 import {
   actualizarTablasDeAtm,
   borrarCuentaAtm,
@@ -1378,6 +1390,46 @@ export function registrarIpc(): void {
     const error = await shell.openPath(documento.ruta)
     if (error) console.error('[documentos-compania] No se pudo abrir el PDF bajado:', error)
     return exito(documento)
+  })
+  manejar('polizas:buscarParaObtener', (pedido) => {
+    exigirVista('polizas')
+    return exito(buscarParaObtener(pedido))
+  })
+  manejar('polizas:obtenerDeCompania', async (pedido) => {
+    exigirVista('polizas')
+    return exito(await obtenerDeCompania(pedido))
+  })
+  manejar('polizas:guardarObtenida', async (ruta) => {
+    exigirVista('polizas')
+    return exito(await guardarPolizaObtenida(ruta, BrowserWindow.getFocusedWindow()))
+  })
+  manejar('polizas:leerObtenida', (ruta) => {
+    exigirVista('polizas')
+    return exito(leerPolizaObtenida(ruta))
+  })
+  manejar('polizas:imprimirHojas', async (hojas) => {
+    exigirVista('polizas')
+    return exito(await imprimirHojas(hojas))
+  })
+  manejar('polizas:whatsappObtenida', async (envio) => {
+    exigirVista('polizas')
+    return exito(await whatsappPolizaObtenida(envio))
+  })
+  manejar('polizas:mailObtenida', async (envio) => {
+    exigirVista('polizas')
+    return exito(await mailPolizaObtenida(envio))
+  })
+  manejar('correo:cuenta', () => {
+    exigirVista('polizas')
+    return exito(cuentaDeCorreoVisible())
+  })
+  manejar('correo:guardar', (datos) => {
+    exigirRol('ADMIN', 'SUPER_ADMIN')
+    return exito(guardarCuentaDeCorreo(datos))
+  })
+  manejar('correo:probar', async () => {
+    exigirRol('ADMIN', 'SUPER_ADMIN')
+    return exito(await probarCuentaDeCorreo())
   })
   manejar('polizas:deCliente', (clienteId) => {
     exigirVista('polizas', 'clientes', 'renovaciones')

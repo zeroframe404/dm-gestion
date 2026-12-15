@@ -130,7 +130,18 @@ function mensajeDeVacio(sucursales: readonly string[], sinSucursal: number, tota
  * exactamente la misma condición con la que se contó, así el número del cartel y las filas que
  * quedan en la tabla no pueden discrepar.
  */
-type Contador = '' | 'aAvisar' | 'vencenHoy' | 'vencidos' | 'vencidosAvisados' | 'avisadosHoy' | 'coberturaPorTerminar' | 'pagadosHoy' | 'imputados' | 'adelantos'
+type Contador =
+  | ''
+  | 'aAvisar'
+  | 'vencenHoy'
+  | 'vencidos'
+  | 'vencidosAvisados'
+  | 'avisadosHoy'
+  | 'coberturaPorTerminar'
+  | 'pagadosHoy'
+  | 'imputados'
+  | 'adelantos'
+  | 'debenDeAntes'
 
 function estaPagada(fila: FilaCartera): boolean {
   return Boolean(fila.pagoFecha) || fila.pagoRegistrado
@@ -193,6 +204,10 @@ function entraEnElContador(entrada: FilaConAlerta, contador: Contador, hoy: stri
     // Con un pago adelantado esperando que alguien lo impute a la fila.
     case 'adelantos':
       return !estaPagada(fila) && fila.pagoAdelantado !== null
+    // Arrastran cuotas impagas de meses anteriores: el semáforo les dice «Debe desde …». Entran
+    // aunque la cuota de este mes esté paga, porque lo de antes sigue sin cobrarse.
+    case 'debenDeAntes':
+      return alerta.debeDesde !== undefined
     default:
       return true
   }
@@ -329,6 +344,7 @@ export function PlanillaDelMes() {
           diasCobertura: fila.diasCobertura,
           imputada: fila.pagoImputado,
           adelantoPendiente: fila.pagoAdelantado !== null,
+          deudaAnterior: fila.deudaAnterior,
         },
         datos.hoy,
       ),
@@ -386,7 +402,9 @@ export function PlanillaDelMes() {
     let pagadosHoy = 0
     let imputados = 0
     let adelantos = 0
+    let debenDeAntes = 0
     for (const entrada of conAlerta) {
+      if (entraEnElContador(entrada, 'debenDeAntes', hoy)) debenDeAntes++
       if (entraEnElContador(entrada, 'imputados', hoy)) imputados++
       if (entraEnElContador(entrada, 'adelantos', hoy)) adelantos++
       if (entraEnElContador(entrada, 'aAvisar', hoy)) aAvisar++
@@ -397,7 +415,7 @@ export function PlanillaDelMes() {
       if (entraEnElContador(entrada, 'coberturaPorTerminar', hoy)) coberturaPorTerminar++
       if (entraEnElContador(entrada, 'pagadosHoy', hoy)) pagadosHoy++
     }
-    return { total: conAlerta.length, aAvisar, vencenHoy, vencidos, vencidosAvisados, avisadosHoy, coberturaPorTerminar, pagadosHoy, imputados, adelantos }
+    return { total: conAlerta.length, aAvisar, vencenHoy, vencidos, vencidosAvisados, avisadosHoy, coberturaPorTerminar, pagadosHoy, imputados, adelantos, debenDeAntes }
   }, [conAlerta, datos])
 
   const filaSeleccionada = useMemo(
@@ -530,7 +548,7 @@ export function PlanillaDelMes() {
       {
         id: 'alerta',
         titulo: 'Alerta',
-        ancho: 142,
+        ancho: 156,
         celda: ({ alerta }) => (
           <span
             title={alerta.detalle}
@@ -700,6 +718,16 @@ export function PlanillaDelMes() {
           titulo="Ya pasó el día de vencimiento, no figuran pagos y todavía no se les avisó. Los que todavía están dentro de la cobertura financiera de su compañía se ven en amarillo o naranja. En cuanto se les manda el aviso pasan a «Vencidos avisados»."
           alTocar={() => alternarContador('vencidos')}
         />
+        {(contadores.debenDeAntes > 0 || filtros.contador === 'debenDeAntes') && (
+          <Contador
+            etiqueta="Deben meses anteriores"
+            valor={contadores.debenDeAntes}
+            tono="rojo"
+            activo={filtros.contador === 'debenDeAntes'}
+            titulo="Tienen cuotas de meses anteriores sin pagar (por ejemplo, no pagaron noviembre y ahora vence diciembre). La alerta dice desde qué mes deben y, al pasar el mouse, cuáles son. Es la misma regla que la Mora: no cuentan las de débito automático."
+            alTocar={() => alternarContador('debenDeAntes')}
+          />
+        )}
         <Contador
           etiqueta="Vencidos avisados"
           valor={contadores.vencidosAvisados}

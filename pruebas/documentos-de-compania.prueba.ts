@@ -13,6 +13,7 @@ import {
   descargarDocumentoAtm,
   fechaDeVencimientoParaAtm,
   leerRespuestaDeReporte,
+  pdfEnBlanco,
   METODO_REPORTES,
 } from '../src/main/aseguradoras/atm/documentos'
 import { leerXml } from '../src/main/aseguradoras/atm/xml'
@@ -195,4 +196,12 @@ test('Qué se ofrece sale de lo que cada API documenta: Mercantil y Rus no tiene
   assert.deepEqual(DOCUMENTOS_POR_COMPANIA.EQUIDAD, ['CUPONERA'])
   assert.deepEqual(DOCUMENTOS_POR_COMPANIA.GALENO, ['POLIZA'])
   assert.equal(DOCUMENTOS_POR_COMPANIA.MERCANTIL, undefined)
+})
+
+test('ATM: un PDF de una página vacía no se da por bueno', () => {
+  const blanco = Buffer.from('%PDF-1.4\n3 0 obj\n<</Contents 1 0 R/Type/Page/Resources<</ProcSet [/PDF /Text]>>>>\nendobj\n%%EOF')
+  assert.equal(pdfEnBlanco(blanco), true)
+  assert.equal(pdfEnBlanco(Buffer.from('%PDF-1.4 /Font ' + 'x'.repeat(100))), false)
+  const respuesta = respuestaAtm(`<statusSuccess>TRUE</statusSuccess><archivo>${blanco.toString('base64')}</archivo>`)
+  assert.throws(() => leerRespuestaDeReporte(respuesta), /en blanco/)
 })

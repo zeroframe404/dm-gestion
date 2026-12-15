@@ -311,6 +311,13 @@ import type {
   FiltrosDeReporteGaleno,
   DocumentoDeCompaniaBajado,
   DocumentosDeCompaniaDePoliza,
+  AseguradoParaObtener,
+  CuentaDeCorreoVisible,
+  DatosDeCuentaDeCorreo,
+  EnvioDePolizaObtenida,
+  PedidoDePolizaObtenida,
+  PedidoParaObtener,
+  PolizaObtenida,
   ImpresionGaleno,
   OpcionGaleno,
   PedidoDeDocumentoDeCompania,
@@ -690,6 +697,24 @@ export interface Canales {
   'polizas:documentosDeCompania': (polizaId: number) => Resultado<DocumentosDeCompaniaDePoliza>
   /** Baja el PDF de la compañía a una carpeta temporal y lo abre. Falla con el motivo que dio la compañía. */
   'polizas:bajarDocumentoDeCompania': (pedido: PedidoDeDocumentoDeCompania) => Resultado<DocumentoDeCompaniaBajado>
+  /** Pólizas → Obtener pólizas: los asegurados que coinciden, con sus pólizas y si la compañía tiene API. */
+  'polizas:buscarParaObtener': (pedido: PedidoParaObtener) => Resultado<AseguradoParaObtener[]>
+  /** Baja el PDF de la póliza desde la API de la compañía a una carpeta temporal, sin abrirlo. */
+  'polizas:obtenerDeCompania': (pedido: PedidoDePolizaObtenida) => Resultado<PolizaObtenida>
+  /** «Descargar PDF»: copia la póliza obtenida donde elija la persona. Null si canceló. */
+  'polizas:guardarObtenida': (ruta: string) => Resultado<{ ruta: string | null }>
+  /** El PDF obtenido en base64, para dibujar sus hojas e imprimirlas. */
+  'polizas:leerObtenida': (ruta: string) => Resultado<string>
+  /** Imprime las hojas (PNG en data URL) en la impresora de documentos A4 elegida. */
+  'polizas:imprimirHojas': (hojas: string[]) => Resultado<boolean>
+  /** Abre el WhatsApp del asegurado con el mensaje y deja el PDF listo para pegar o arrastrar. */
+  'polizas:whatsappObtenida': (envio: EnvioDePolizaObtenida) => Resultado<{ telefono: string }>
+  /** Manda el PDF al mail del asegurado con la cuenta de correo de Administración → Correo. */
+  'polizas:mailObtenida': (envio: EnvioDePolizaObtenida) => Resultado<{ email: string }>
+  'correo:cuenta': () => Resultado<CuentaDeCorreoVisible>
+  'correo:guardar': (datos: DatosDeCuentaDeCorreo) => Resultado<CuentaDeCorreoVisible>
+  /** Se manda un mail de prueba a la propia cuenta. */
+  'correo:probar': () => Resultado<{ email: string }>
   'polizas:adjuntos': (polizaId: number) => Resultado<AdjuntoDePoliza[]>
   'polizas:adjuntarArchivos': (polizaId: number, archivos: ArchivoParaAdjuntar[]) => Resultado<AdjuntoDePoliza[]>
   /** Con rutas del disco (el explorador de archivos, o la prueba de humo); `null` abre el explorador. */

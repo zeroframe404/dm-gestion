@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CampoEditable, EntradaHistorial, FilaCartera } from '../../../shared/tipos'
 import type { ResultadoDeEliminacion } from '../../../shared/eliminacion'
 import { claveDeFilaDeCelda } from '../../../shared/presencia'
-import { AVISAR_VTO_APAGADO, avisarVtoActivo } from '../../../shared/semaforo'
+import { AVISAR_VTO_APAGADO, avisarVtoActivo, nombreDePeriodo } from '../../../shared/semaforo'
 import { Icono } from '../../componentes/Icono'
 import { Glow, InsigniaDePresencia, motivoDelBloqueo, useCursorAdentro } from '../../componentes/Presencia'
 import { seGuardaAlSalir } from '../../componentes/presencia-reglas'
@@ -159,6 +159,7 @@ export function PanelDetalle({ fila, soloLectura, alCerrar, alGuardar, alBorrar,
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <DeudaAnterior fila={fila} />
         {GRUPOS.map((grupo) => (
           <section key={grupo.titulo} className="mb-4">
             <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">{grupo.titulo}</p>
@@ -315,6 +316,42 @@ function CampoDelDetalle({
         />
       </dd>
     </div>
+  )
+}
+
+/**
+ * Lo que esta póliza arrastra de meses anteriores sin pagar: los meses van encadenados, así que la
+ * fila de diciembre muestra que noviembre sigue debiéndose aunque esté en otra pestaña.
+ */
+function DeudaAnterior({ fila }: { fila: FilaCartera }) {
+  const deuda = fila.deudaAnterior
+  if (deuda.length === 0) return null
+  const conMonto = deuda.every((cuota) => cuota.cuotaMonto !== null)
+  const total = deuda.reduce((suma, cuota) => suma + (cuota.cuotaMonto ?? 0), 0)
+  return (
+    <section className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+      <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-red-700">
+        Debe {deuda.length === 1 ? '1 cuota anterior' : `${deuda.length} cuotas anteriores`}
+      </p>
+      <ul className="flex flex-col gap-0.5 text-sm text-red-800">
+        {deuda.map((cuota) => (
+          <li key={cuota.filaId} className="flex items-baseline justify-between gap-2">
+            <span>
+              {nombreDePeriodo(cuota.periodo)}
+              <span className="text-xs text-red-700"> · venció el {cuota.vencimiento.split('-').reverse().join('/')}</span>
+              {cuota.imputada && <span className="text-xs text-violet-700"> · imputada</span>}
+            </span>
+            <span className="shrink-0 font-semibold">{cuota.cuota ?? '—'}</span>
+          </li>
+        ))}
+      </ul>
+      {deuda.length > 1 && conMonto && (
+        <p className="mt-1 border-t border-red-200 pt-1 text-right text-sm font-bold text-red-800">
+          Total: $ {total.toLocaleString('es-AR', { maximumFractionDigits: 2 })}
+        </p>
+      )}
+      <p className="mt-1 text-xs text-red-700">Se cobran desde la pestaña de su mes o con «Registrar pago» en la ficha del cliente.</p>
+    </section>
   )
 }
 

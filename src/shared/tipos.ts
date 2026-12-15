@@ -844,6 +844,14 @@ export interface FilaCartera {
   pagoAdelantado: PagoAdelantadoDeFila | null
   /** Si desde esta fila se adelantó la cuota del mes siguiente, cuándo y cuánto. null si no. */
   adelantoSiguiente: AdelantoSiguienteDeFila | null
+  /**
+   * Las cuotas de meses ANTERIORES de esta misma póliza que siguen impagas, de la más vieja a la más
+   * nueva. Es lo que hace que los meses estén encadenados: si noviembre quedó sin pagar, la fila de
+   * diciembre dice «Debe desde nov» en vez de sólo «Vence en 5 d». Vacío si no debe nada de antes.
+   * Sólo la llena la planilla del mes (y la fila que se devuelve al editarla); en Mora y Deudores
+   * cada mes ya es su propia fila.
+   */
+  deudaAnterior: CuotaAdeudada[]
 
   /** Datos que no entran en la tabla pero sí en el panel de detalle. */
   email: string | null
@@ -993,6 +1001,23 @@ export interface DatosDeAdelanto {
   /** Importe de la cuota adelantada. Vacío = la cuota de la fila. */
   importe: string
   modo: ModoDeAdelanto
+}
+
+/**
+ * Una cuota de un mes ANTERIOR que la misma póliza sigue debiendo (ver `FilaCartera.deudaAnterior`):
+ * vencida, sin fecha en CUANDO PAGO y sin pago registrado. Es la misma regla que la Mora.
+ */
+export interface CuotaAdeudada {
+  filaId: string
+  /** 'AAAA-MM' */
+  periodo: string
+  diaVencimiento: number
+  /** 'AAAA-MM-DD' */
+  vencimiento: string
+  cuota: string | null
+  cuotaMonto: number | null
+  /** La agencia ya se la pagó a la compañía; falta que el cliente la pague. */
+  imputada: boolean
 }
 
 /** Un pago adelantado que espera a una fila de la planilla (ver `FilaCartera.pagoAdelantado`). */
@@ -1325,8 +1350,12 @@ export interface EstadoSincronizacion {
  *
  * `sin-puente` no es un error: es la computadora de desarrollo (y el banco de pruebas) sin servidor
  * configurado. Ahí no se exige conexión, porque no hay ninguna a la que conectarse.
+ *
+ * `conectando` es el primer intento después de ingresar: todavía no se sabe si hay o no conexión, así
+ * que no se muestra «Sin conexión» (que era mentira los primeros segundos) sino «Conectando…», y la
+ * pantalla de carga del ingreso lo espera antes de mostrar el escritorio.
  */
-export type SituacionDeConexion = 'conectado' | 'reconectando' | 'sin-conexion' | 'sin-puente'
+export type SituacionDeConexion = 'conectado' | 'conectando' | 'reconectando' | 'sin-conexion' | 'sin-puente'
 
 export interface EstadoDeConexion {
   situacion: SituacionDeConexion
@@ -6037,4 +6066,88 @@ export interface EstadoDeAlmacenamiento {
   usadoBytes: number
   totalBytes: number
   categorias: Array<{ categoria: CategoriaDeArchivo; bytes: number; archivos: number }>
+}
+
+// ---------------------------------------------------------------------------
+// Pólizas → Obtener pólizas: buscar a un asegurado y traer el PDF de su póliza desde la compañía
+// ---------------------------------------------------------------------------
+
+export const CRITERIOS_PARA_OBTENER = ['todos', 'nombre', 'documento', 'patente', 'poliza'] as const
+export type CriterioParaObtener = (typeof CRITERIOS_PARA_OBTENER)[number]
+
+export const NOMBRE_CRITERIO_PARA_OBTENER: Record<CriterioParaObtener, string> = {
+  todos: 'Todos los datos',
+  nombre: 'Nombre',
+  documento: 'DNI / CUIT',
+  patente: 'Patente',
+  poliza: 'N° de póliza',
+}
+
+export interface PedidoParaObtener {
+  criterio: CriterioParaObtener
+  texto: string
+}
+
+export interface PolizaParaObtener {
+  poliza: PolizaDeCliente
+  /** Si la compañía de la póliza tiene una API cargada en DM Gestión que entregue el PDF de la póliza. */
+  conApi: boolean
+  /** El nombre de la compañía para mostrar. */
+  compania: string | null
+  /** Galeno pide la rama de la póliza; se sugiere la de automotores. */
+  pideRama: boolean
+  /** Por qué no se puede traer por API, escrito para mostrar. Null si se puede. */
+  motivoSinApi: string | null
+}
+
+export interface AseguradoParaObtener {
+  clienteId: number
+  nombre: string
+  documento: string | null
+  telefono: string | null
+  email: string | null
+  /** Si hay un celular con el que abrir WhatsApp. */
+  tieneWhatsapp: boolean
+  /** Si hay un mail con forma de mail. */
+  tieneEmail: boolean
+  polizas: PolizaParaObtener[]
+}
+
+export interface PedidoDePolizaObtenida {
+  polizaId: number
+  /** Sólo Galeno: el código de rama de la póliza. */
+  rama?: string | null
+}
+
+export interface PolizaObtenida {
+  polizaId: number
+  ruta: string
+  nombre: string
+}
+
+export interface EnvioDePolizaObtenida {
+  polizaId: number
+  ruta: string
+}
+
+/** La cuenta de correo con la que se mandan las pólizas por mail (SMTP), sin la contraseña. */
+export interface CuentaDeCorreoVisible {
+  configurada: boolean
+  servidor: string
+  puerto: number
+  /** true: SSL/TLS directo (465). false: STARTTLS (587) o sin cifrar. */
+  seguro: boolean
+  usuario: string
+  remitente: string
+  tieneClave: boolean
+}
+
+export interface DatosDeCuentaDeCorreo {
+  servidor: string
+  puerto: number
+  seguro: boolean
+  usuario: string
+  /** Vacía: se deja la guardada. */
+  clave: string
+  remitente: string
 }

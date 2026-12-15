@@ -1,5 +1,5 @@
 // Raíz de la interfaz: decide entre carga, login, cambio de contraseña obligatorio y el escritorio.
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { AvisoActualizacion } from './componentes/AvisoActualizacion'
 import { AvisoDePisado } from './componentes/AvisoDePisado'
 import { BannerDemo } from './componentes/BannerDemo'
@@ -23,7 +23,7 @@ import { Alerta } from './componentes/ui'
 import { ProveedorNavegacion, useNavegacion } from './contexto/Navegacion'
 import { ProveedorPermisos, usePermisos } from './contexto/Permisos'
 import { useSesion, useUsuarioActual } from './contexto/Sesion'
-import { ProveedorConexion } from './contexto/Conexion'
+import { ProveedorConexion, useConexion } from './contexto/Conexion'
 import { ProveedorLlamada } from './contexto/Llamada'
 import { ProveedorDatosEnVivo } from './contexto/DatosEnVivo'
 import { ProveedorPerfiles } from './contexto/Perfiles'
@@ -35,6 +35,7 @@ import {
   puedeAbrirDestino,
   seccionDeCartera,
   seccionDeCobranzas,
+  seccionDePolizas,
   SECCIONES_CARTERA,
   SECCIONES_COBRANZAS,
   type IdModulo,
@@ -67,6 +68,7 @@ const Reportes = lazy(() => import('./pantallas/reportes/Reportes').then((m) => 
 const Mensajes = lazy(() => import('./pantallas/mensajes/Mensajes').then((m) => ({ default: m.Mensajes })))
 const Tareas = lazy(() => import('./pantallas/tareas/Tareas').then((m) => ({ default: m.Tareas })))
 const Polizas = lazy(() => import('./pantallas/polizas/Polizas').then((m) => ({ default: m.Polizas })))
+const ObtenerPolizas = lazy(() => import('./pantallas/polizas/ObtenerPolizas').then((m) => ({ default: m.ObtenerPolizas })))
 const Renovaciones = lazy(() => import('./pantallas/renovaciones/Renovaciones').then((m) => ({ default: m.Renovaciones })))
 const Siniestros = lazy(() => import('./pantallas/siniestros/Siniestros').then((m) => ({ default: m.Siniestros })))
 // Los listados de Cartera (Asegurados, Pólizas, Siniestros, Vencimientos): cada uno exporta su componente por defecto.
@@ -177,14 +179,33 @@ export function App() {
  */
 function ConPermisosCargados() {
   const { cargando } = usePermisos()
+  const { situacion, listo } = useConexion()
+  // La conexión con el VPS se hace DURANTE la carga del ingreso: el escritorio se muestra cuando se
+  // sabe de verdad si hay o no conexión, y no con un «Sin conexión» que se iba a los dos segundos.
+  // Con un tope, para que un servidor que no contesta no deje a nadie mirando la rueda.
+  const [esperaVencida, setEsperaVencida] = useState(false)
+  useEffect(() => {
+    const reloj = setTimeout(() => setEsperaVencida(true), ESPERA_MAXIMA_DE_CONEXION_MS)
+    return () => clearTimeout(reloj)
+  }, [])
+  const conectando = !listo || situacion === 'conectando'
   if (cargando) return <PantallaDeCarga />
+  if (conectando && !esperaVencida) return <PantallaDeCarga texto="Conectando con el servidor de la agencia…" />
   return <Escritorio />
 }
 
-function PantallaDeCarga() {
+/** Lo más que se espera al servidor en la carga del ingreso antes de mostrar el escritorio igual. */
+const ESPERA_MAXIMA_DE_CONEXION_MS = 15_000
+
+function PantallaDeCarga({ texto }: { texto?: string }) {
   return (
-    <div className="flex h-full items-center justify-center bg-marino-950 text-cielo-200" role="status" aria-label="Cargando">
+    <div
+      className="flex h-full flex-col items-center justify-center gap-3 bg-marino-950 text-cielo-200"
+      role="status"
+      aria-label={texto ?? 'Cargando'}
+    >
       <Icono nombre="cargando" tamano={28} className="animate-spin" />
+      {texto && <p className="text-sm">{texto}</p>}
     </div>
   )
 }
@@ -254,7 +275,7 @@ function Escritorio() {
   } else if (modulo.id === 'mensajes') {
     contenido = <Mensajes />
   } else if (modulo.id === 'polizas') {
-    contenido = <Polizas />
+    contenido = seccionDePolizas(seccion) === 'obtener' ? <ObtenerPolizas /> : <Polizas />
   } else if (modulo.id === 'renovaciones') {
     contenido = <Renovaciones />
   } else if (modulo.id === 'siniestros') {

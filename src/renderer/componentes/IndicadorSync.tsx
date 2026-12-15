@@ -41,6 +41,17 @@ function aspectoDe(estado: EstadoSincronizacion, conexion: SituacionDeConexion):
   // partir del canal, pero si alguna vez le llegara a faltar esa señal (ver `motor.ts estado()`) se
   // queda con lo que le pasó a la última llamada HTTP, y un rojo de más es infinitamente más barato
   // que un verde que miente.
+  // Recién ingresado, mientras el primer intento no termina: todavía no se sabe, y decir «Sin conexión»
+  // ahí era mentira. Va antes de mirar al motor, que todavía no sabe nada del canal.
+  if (conexion === 'conectando') {
+    return {
+      clases: 'border-marino-200 bg-marino-50 text-marino-700',
+      punto: 'bg-marino-500',
+      icono: 'cargando',
+      texto: 'Conectando…',
+      detalle: 'Conectándose con la base de la agencia. En un momento se sabe si hay conexión.',
+    }
+  }
   if (conexion === 'sin-conexion' || estado.situacion === 'sin-conexion') {
     return {
       clases: 'border-red-200 bg-red-50 text-red-700',
