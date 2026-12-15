@@ -727,7 +727,7 @@ test('lo que lleva días en «no se pudo» se resuelve solo; un «crear» y lo r
   const ayer = trabarEnFallido(base, suarez.filaId, diasAtras(1))
   editarCelda(perez.filaId, 'observaciones', 'sin internet', DANIEL)
   const red = trabarEnFallido(base, perez.filaId, diasAtras(10), 'getaddrinfo ENOTFOUND vps')
-  encolar({ operacion: 'crear', pestana: 'AGOSTO', filaId: 'NUEVA0000001', campos: { 'APELLIDO Y NOMBRE': 'Nueva' } })
+  encolar({ operacion: 'crear', pestana: 'AGOSTO', filaId: 'NUEVA0000001', campos: { nombre: 'Nueva' } })
   const crear = trabarEnFallido(base, 'NUEVA0000001', diasAtras(60))
 
   const estado = (id: number) => (base.prepare(`SELECT estado FROM cola_sync WHERE id = ?`).get(id) as { estado: string }).estado
