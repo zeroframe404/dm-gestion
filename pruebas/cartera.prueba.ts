@@ -28,6 +28,7 @@ import { listarClientes } from '../src/main/servicios/clientes'
 import { editarCompania, listarCompanias } from '../src/main/servicios/companias'
 import { listarRiesgos } from '../src/main/servicios/riesgos'
 import { historialDeFila } from '../src/main/servicios/historial'
+import { deshacerCierreLocal, estadoDelCierre } from '../src/main/servicios/deshacerCierre'
 import { deshacerEntradaDeHistorial } from '../src/main/servicios/deshacer'
 import { guardarPlantillaDeAviso, saludoDe } from '../src/main/servicios/plantillas'
 import { esAvisoDeFlota } from '../src/shared/flotas'
@@ -756,6 +757,53 @@ test('un aviso de rechazo del débito le llega a la sucursal del cliente y se pu
 // ---------------------------------------------------------------------------
 // Pagos adelantados y el cierre de mes
 // ---------------------------------------------------------------------------
+
+test('deshacer el cierre saca el mes nuevo y el adelanto que el cierre había acreditado vuelve a quedar esperando', async () => {
+  const db = await carteraDePrueba()
+  const agosto = planillaDelMes(null)
+  const gonzalez = buscar(agosto.filas, CLIENTES.gonzalez.nombre)
+  registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO', alcance: 'AMBAS', adelanto: { importe: '$ 2', modo: 'ACREDITAR' } }, DANIEL)
+  const filasDeAgosto = agosto.filas.length
+
+  cerrarMes(DANIEL)
+  const nueva = buscar(planillaDelMes('2026-09').filas, CLIENTES.gonzalez.nombre)
+  assert.equal(nueva.pagoRegistrado, true, 'el cierre dejó paga la fila nueva')
+  // La fila paga por un adelanto no cuenta como trabajo del mes: el deshacer sigue disponible.
+  const estado = estadoDelCierre()
+  assert.equal(estado.puede, true, estado.motivos.join(' '))
+  assert.equal(estado.periodo, '2026-09')
+  assert.equal(estado.anterior, '2026-08')
+
+  const resultado = deshacerCierreLocal(DANIEL)
+  assert.equal(resultado.filas, filasDeAgosto)
+  assert.equal(planillaDelMes(null).periodo, '2026-08', 'la planilla vuelve a abrir en agosto')
+  assert.equal(unico<number>(db, `SELECT COUNT(*) AS n FROM cuotas_mes WHERE periodo = '2026-09'`), 0)
+  assert.equal(unico<number>(db, `SELECT COUNT(*) AS n FROM filas_crudas WHERE periodo = '2026-09' AND tipo_pestana = 'MENSUAL'`), 0)
+  assert.equal(
+    (db.prepare(`SELECT cuota_fila_id FROM pagos WHERE adelanto_modo = 'ACREDITAR'`).get() as { cuota_fila_id: string | null }).cuota_fila_id,
+    null,
+    'el adelanto ya no apunta a una fila que no existe',
+  )
+  assert.equal(buscar(planillaDelMes('2026-08').filas, CLIENTES.gonzalez.nombre).adelantoSiguiente?.imputado, false, 'y vuelve a esperar al mes que viene')
+  assert.equal(
+    unico<number>(db, `SELECT COUNT(*) AS n FROM cola_sync WHERE operacion = 'borrar' AND estado = 'pendiente' AND pestana = 'SEPTIEMBRE'`),
+    filasDeAgosto,
+    'el borrado de cada fila queda en la cola hacia la base',
+  )
+  assert.equal(
+    unico<number>(db, `SELECT COUNT(*) AS n FROM cola_sync WHERE operacion = 'crear' AND estado = 'pendiente' AND pestana = 'SEPTIEMBRE'`),
+    0,
+    'y ningún «crear» del cierre sigue esperando para subir',
+  )
+  assert.equal(unico<string>(db, `SELECT accion FROM historial ORDER BY id DESC LIMIT 1`), 'deshacer_cierre')
+
+  // Con el mes anterior como último, no hay nada más que deshacer (no hay mes antes de agosto).
+  assert.equal(estadoDelCierre().puede, false)
+
+  // Y se puede volver a cerrar.
+  assert.equal(cerrarMes(DANIEL).periodo, '2026-09')
+  cerrarBaseDeDatos()
+})
 
 test('al cerrar el mes, el adelanto ACREDITAR deja la fila nueva paga y el PENDIENTE la deja para imputar a mano', async () => {
   const db = await carteraDePrueba()

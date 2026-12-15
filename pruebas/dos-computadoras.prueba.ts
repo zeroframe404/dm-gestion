@@ -21,7 +21,13 @@ import {
   repararCuotasBajadasAMedias,
   repararCuotasDuplicadas,
 } from '../src/main/servicios/reparaciones'
-import { cerrarMesConLaBase } from '../src/main/servicios/sincronizacion'
+import { cerrarMesConLaBase, deshacerCierreConLaBase } from '../src/main/servicios/sincronizacion'
+import { estadoDelCierre } from '../src/main/servicios/deshacerCierre'
+import {
+  reiniciarLecturaDeCierresDeshechos,
+  traerCierresDeshechos,
+  type AlmacenDeAjustes,
+} from '../src/main/sincronizacion/cierresDeshechos'
 import { apurarAgrupadas, cuantasFallidas, cuantasPendientes } from '../src/main/sincronizacion/cola'
 import { MotorDeSincronizacion } from '../src/main/sincronizacion/motor'
 import { PESTANA_CAJA_APP, PESTANA_PAGOS_APP } from '../src/main/sincronizacion/pestanasApp'
@@ -281,6 +287,102 @@ test('dos computadoras cierran el mes: sólo una crea la planilla nueva y la otr
 
   // Sin conexión con la base no se cierra: el candado vive en la base.
   await assert.rejects(cerrarMesConLaBase(DANIEL, { fuente: null }), /Sin conexión con la base/)
+  cerrarTodo()
+})
+
+/** Los ajustes compartidos de la base, en memoria: lo único que usa «deshacer cierre» además de la hoja. */
+function ajustesEnMemoria(): AlmacenDeAjustes & { valores: Map<string, unknown> } {
+  const valores = new Map<string, unknown>()
+  return {
+    valores,
+    leerAjuste: async (clave) => (valores.has(clave) ? { valor: valores.get(clave) } : null),
+    guardarAjuste: async (clave, valor) => {
+      valores.set(clave, valor)
+      return {}
+    },
+  }
+}
+
+test('deshacer el cierre saca el mes en las dos computadoras y se puede volver a cerrar', async () => {
+  reiniciarLecturaDeCierresDeshechos()
+  const { hoja, lanus1, lanus2 } = await dosComputadoras()
+  const ajustes = ajustesEnMemoria()
+  en(lanus1)
+  const filasDeAgosto = planillaDelMes('2026-08').filas.length
+  const sincronizar1 = async () => {
+    en(lanus1)
+    apurarAgrupadas()
+    await lanus1.motor.sincronizarAhora(true)
+  }
+  await cerrarMesConLaBase(DANIEL, { fuente: hoja, sincronizar: sincronizar1 })
+  await subirTodo(lanus1)
+  en(lanus2)
+  await lanus2.motor.sincronizarAhora(true)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-09', 'Lanús 2 ve el mes que cerró Lanús 1')
+
+  // Quien no cerró no lo deshace: el cierre se deshace desde donde se hizo.
+  assert.equal(estadoDelCierre().puede, false)
+  assert.match(estadoDelCierre().motivos.join(' '), /no lo cerró esta computadora/)
+
+  en(lanus1)
+  const antes = estadoDelCierre()
+  assert.equal(antes.puede, true, antes.motivos.join(' '))
+  assert.equal(antes.filas, filasDeAgosto)
+  await assert.rejects(deshacerCierreConLaBase(FEDE, { fuente: hoja, ajustes, sincronizar: sincronizar1 }), /Sólo el super administrador/)
+  await assert.rejects(deshacerCierreConLaBase(DANIEL, { fuente: null, ajustes, sincronizar: sincronizar1 }), /Sin conexión/)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-09', 'lo rechazado no tocó nada')
+
+  const resumen = await deshacerCierreConLaBase(DANIEL, { fuente: hoja, ajustes, sincronizar: sincronizar1 })
+  assert.equal(resumen.filasSacadas, filasDeAgosto)
+  await subirTodo(lanus1)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-08', 'Lanús 1 vuelve a agosto')
+  assert.equal(hoja.filasDe('SEPTIEMBRE').slice(1).filter((f) => f.some((c) => c.trim() !== '')).length, 0, 'la pestaña queda vacía en la base')
+
+  // Sin el aviso compartido, la otra computadora toma la pestaña vacía por un respaldo restaurado y se
+  // queda con el mes: ése es el freno de la bajada, y por eso el aviso existe.
+  en(lanus2)
+  reiniciarLecturaDeCierresDeshechos()
+  await lanus2.motor.sincronizarAhora(true)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-09', 'sin aviso, Lanús 2 no da el mes por borrado')
+  await traerCierresDeshechos(ajustes, { forzar: true })
+  await lanus2.motor.sincronizarAhora(true)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-08', 'con el aviso, Lanús 2 también vuelve a agosto')
+
+  // Y el mes se puede cerrar de nuevo: reutiliza la pestaña vacía en vez de chocar con «ya existe».
+  en(lanus1)
+  const otra = await cerrarMesConLaBase(DANIEL, { fuente: hoja, ajustes, sincronizar: sincronizar1 })
+  assert.equal(otra.periodo, '2026-09')
+  await subirTodo(lanus1)
+  assert.equal(hoja.filasDe('SEPTIEMBRE').slice(1).filter((f) => f.some((c) => c.trim() !== '')).length, filasDeAgosto, 'una fila por póliza otra vez')
+  assert.deepEqual((ajustes.valores.get('cierres_deshechos') as { cierres: unknown[] }).cierres, [], 'el aviso se retira al volver a cerrar')
+  en(lanus2)
+  await lanus2.motor.sincronizarAhora(true)
+  assert.equal(periodosDisponibles()[0]!.periodo, '2026-09')
+  assert.equal(planillaDelMes('2026-09').filas.length, filasDeAgosto, 'Lanús 2 ve el mes nuevo, sin duplicados')
+  reiniciarLecturaDeCierresDeshechos()
+  cerrarTodo()
+})
+
+test('deshacer el cierre se niega si el mes nuevo ya tiene trabajo encima', async () => {
+  reiniciarLecturaDeCierresDeshechos()
+  const { hoja, lanus1 } = await dosComputadoras()
+  const ajustes = ajustesEnMemoria()
+  en(lanus1)
+  const sincronizar = async () => {
+    apurarAgrupadas()
+    await lanus1.motor.sincronizarAhora(true)
+  }
+  await cerrarMesConLaBase(DANIEL, { fuente: hoja, sincronizar })
+  await subirTodo(lanus1)
+  const filasDeSeptiembre = planillaDelMes('2026-09').filas.length
+
+  registrarPago(exigirFila(CLIENTES.gonzalez.nombre).filaId, { fecha: '2026-09-02', importe: '$ 24.420', medioDePago: 'EFECTIVO' }, MILAGROS)
+  const estado = estadoDelCierre()
+  assert.equal(estado.puede, false)
+  assert.match(estado.motivos.join(' '), /1 pago registrado/)
+  await assert.rejects(deshacerCierreConLaBase(DANIEL, { fuente: hoja, ajustes, sincronizar }), /No se puede deshacer el cierre de 2026-09: .*1 pago registrado/)
+  assert.equal(planillaDelMes('2026-09').filas.length, filasDeSeptiembre, 'el mes sigue como estaba')
+  assert.equal(ajustes.valores.size, 0, 'y no se avisó nada a las otras computadoras')
   cerrarTodo()
 })
 

@@ -30,6 +30,13 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.14',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'agregado', texto: 'Cartera → Planilla del mes: si el mes se cerró por error, el super administrador tiene el botón «Deshacer cierre». Saca el mes que se acababa de abrir y la planilla vuelve al mes anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada (pagos, avisos, bajas o cambios): si ya hay algo, el programa lo dice y no deja, para no perder trabajo. Se hace desde la computadora donde se cerró, con conexión, y después el mes se puede volver a cerrar.' },
+    ],
+  },
+  {
     version: '18.1.13',
     fecha: '2026-12-09',
     cambios: [
