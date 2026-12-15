@@ -142,3 +142,54 @@ test('AVISAR VTO viene encendida: vacía o AVISAR cuentan como marcada, sólo NO
   assert.equal(avisarVtoActivo(' no   avisar '), false)
   assert.equal(avisarVtoActivo('NO'), false)
 })
+
+test('los meses van encadenados: si noviembre quedó impago, diciembre dice «Debe desde nov» y no sólo «Vence en…»', () => {
+  // ATM, 7 días de cobertura. Noviembre venció el 10 y nadie pagó; diciembre vence el 10 y hoy es 5.
+  const diciembre = { periodo: '2026-12', diaVencimiento: 10, pagada: false, formaPago: 'EFECTIVO', diasCobertura: 7 }
+  const sola = calcularAlerta(diciembre, '2026-12-05')
+  assert.equal(sola.etiqueta, 'Vence en 5 d')
+
+  const conDeuda = calcularAlerta({ ...diciembre, deudaAnterior: [{ periodo: '2026-11', diaVencimiento: 10 }] }, '2026-12-05')
+  assert.equal(conDeuda.etiqueta, 'Debe desde nov')
+  assert.equal(conDeuda.debeDesde, '2026-11')
+  // Noviembre ya pasó la cobertura (terminó el 17/11): manda el rojo, no el amarillo de diciembre.
+  assert.equal(conDeuda.color, 'rojo')
+  assert.match(conDeuda.detalle, /noviembre 2026/)
+  assert.match(conDeuda.detalle, /Vence el 2026-12-10/)
+  // Los contadores del tablero siguen mirando la cuota de ESTE mes.
+  assert.equal(conDeuda.diasParaVencer, 5)
+
+  // Desde la más vieja: debe octubre y noviembre.
+  const dos = calcularAlerta(
+    { ...diciembre, deudaAnterior: [{ periodo: '2026-11', diaVencimiento: 10 }, { periodo: '2026-10', diaVencimiento: 10, imputada: true }] },
+    '2026-12-05',
+  )
+  assert.equal(dos.etiqueta, 'Debe desde oct')
+  assert.match(dos.detalle, /Debe 2 cuotas/)
+  assert.match(dos.detalle, /imputada/)
+
+  // De otro año se aclara el año.
+  assert.equal(calcularAlerta({ ...diciembre, periodo: '2027-01', deudaAnterior: [{ periodo: '2026-12', diaVencimiento: 10 }] }, '2027-01-05').etiqueta, 'Debe desde dic 26')
+})
+
+test('la deuda de antes no se tapa con el pago de este mes, y una cuota que todavía no venció no es deuda', () => {
+  const base = { periodo: '2026-12', diaVencimiento: 10, formaPago: 'EFECTIVO', diasCobertura: 7 }
+  // Pagó diciembre pero noviembre sigue impago: no está al día.
+  const pagoEste = calcularAlerta({ ...base, pagada: true, deudaAnterior: [{ periodo: '2026-11', diaVencimiento: 10 }] }, '2026-12-05')
+  assert.equal(pagoEste.color, 'rojo')
+  assert.equal(pagoEste.etiqueta, 'Debe desde nov')
+  assert.match(pagoEste.detalle, /está paga/)
+
+  // Noviembre vence el 28 y hoy es 25: todavía no se debe (mirando diciembre antes de tiempo).
+  const noVencida = calcularAlerta({ ...base, pagada: false, deudaAnterior: [{ periodo: '2026-11', diaVencimiento: 28 }] }, '2026-11-25')
+  assert.equal(noVencida.debeDesde, undefined)
+  assert.doesNotMatch(noVencida.etiqueta, /Debe/)
+
+  // Noviembre venció el 28 y la compañía todavía cubre: el color es el de la cobertura, no rojo.
+  const cubierta = calcularAlerta({ ...base, pagada: false, deudaAnterior: [{ periodo: '2026-11', diaVencimiento: 28 }] }, '2026-12-01')
+  assert.equal(cubierta.etiqueta, 'Debe desde nov')
+  assert.equal(cubierta.color, 'amarillo')
+
+  // Sin deuda, todo igual que siempre.
+  assert.equal(calcularAlerta({ ...base, pagada: true, deudaAnterior: [] }, '2026-12-05').color, 'verde')
+})

@@ -38,6 +38,8 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
       { tipo: 'agregado', texto: 'Con la póliza obtenida se puede descargar el PDF, imprimirlo en la impresora A4, mandarlo por WhatsApp (botón verde) o por mail. Si el asegurado no tiene celular o mail cargado, el botón queda gris y lo dice al pasar el mouse.' },
       { tipo: 'agregado', texto: 'Administración → Correo: la cuenta de mail de cada computadora para mandar las pólizas por mail, con un botón para mandar un mail de prueba.' },
       { tipo: 'corregido', texto: 'Pólizas → «De la compañía»: a veces ATM mandaba la póliza como una hoja en blanco y se guardaba igual. Ahora se detecta, se prueba con la otra sección (autos/motos) y, si sigue vacía, avisa que ATM la devolvió en blanco en vez de guardar un PDF vacío.' },
+      { tipo: 'agregado', texto: 'Cartera → Planilla del mes: los meses ahora están encadenados. Si un cliente no pagó noviembre, en diciembre su alerta dice «Debe desde nov» (en rojo cuando ya se le terminó la cobertura) en vez de sólo «Vence en 5 d». Al pasar el mouse dice qué meses debe, y en el detalle de la fila aparecen con su importe. Aunque pague el mes nuevo, la alerta sigue hasta que se cobre lo de antes.' },
+      { tipo: 'agregado', texto: 'Planilla del mes: nuevo contador «Deben meses anteriores», para ver de un toque a todos los que arrastran cuotas sin pagar de otros meses. Usa la misma regla que la Mora: no cuentan los de débito automático.' },
     ],
   },
   {

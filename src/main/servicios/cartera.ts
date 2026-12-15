@@ -1,7 +1,7 @@
 // Cartera: la planilla del mes, sus acciones (avisar, registrar pago, dar de baja) y el cierre de mes.
 // Todo lo que se cambia acá queda anotado en el historial.
 import { ramasParaElegir } from '../../shared/ramas'
-import { hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
+import { esDebitoAutomatico, fechaDeVencimiento, hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
 import {
   ALCANCES_DEL_PAGO,
   ESTADOS_DE_COBRO,
@@ -19,6 +19,7 @@ import {
   type DatosDePago,
   type EstadoDeCobro,
   type FilaBaja,
+  type CuotaAdeudada,
   type FilaCartera,
   type ModoDeAdelanto,
   type MotivoDeBaja,
@@ -49,7 +50,7 @@ import { registrarCambio } from './historial'
 import { claveLibreParaLaPoliza } from './identidad'
 import { encolar } from '../sincronizacion/cola'
 import { PESTANA_APP, registrarFilaDeLaApp } from './filas'
-import { guardarPago, normalizarModoDeAdelanto, normalizarResultado } from './pagos'
+import { guardarPago, normalizarModoDeAdelanto, normalizarResultado, PAGO_QUE_CUBRE_LA_CUOTA } from './pagos'
 import { sucursalesParaElegir } from './sucursales'
 import { texto } from './validacion'
 
@@ -235,6 +236,7 @@ export function aFila(cruda: FilaCruda, dias: Record<string, number>): FilaCarte
     pagoImputado: cruda.pago_imputado === 1,
     pagoAdelantado: pagoAdelantadoDe(cruda),
     adelantoSiguiente: adelantoSiguienteDe(cruda),
+    deudaAnterior: [],
     email: cruda.email,
     direccion: cruda.direccion,
     localidad: cruda.localidad,
@@ -332,16 +334,92 @@ export function planillaDelMes(periodoPedido?: string | null, actor?: SesionUsua
     .prepare(`${SELECT_PLANILLA} WHERE c.periodo = ? AND c.dada_de_baja = 0 ORDER BY c.dia_vencimiento_numero, nombre`)
     .all(periodo) as FilaCruda[]
   const esMesCerrado = periodos.length > 0 && periodos[0]!.periodo !== periodo
+  const hoy = hoyLocal()
+  const deudas = deudasAnteriores(periodo, null, hoy)
 
   return {
     periodo,
     soloLectura: esMesCerrado && (actor?.rol ?? 'EMPLEADO') === 'EMPLEADO',
-    filas: crudas.map((c) => aFila(c, dias)),
+    filas: crudas.map((c) => conDeudaAnterior(aFila(c, dias), deudas)),
     catalogos: catalogos(),
     diasCoberturaPorCompania: dias,
     periodos,
-    hoy: hoyLocal(),
+    hoy,
   }
+}
+
+interface CuotaImpagaCruda {
+  fila_id: string
+  periodo: string
+  poliza_id: number
+  dia_vencimiento_numero: number
+  cuota: string | null
+  cuota_monto: number | null
+  forma_pago: string | null
+  imputada: number
+}
+
+/**
+ * Lo que cada póliza sigue debiendo de los meses ANTERIORES a `periodo`, de la cuota más vieja a la
+ * más nueva. Es lo que encadena los meses: sin esto, noviembre figuraba impago en su pestaña y
+ * diciembre sólo decía «Vence en 5 d», como si el cliente estuviera al día.
+ *
+ * «Impaga» es exactamente lo que dice la Mora (`filasEnMora` en cobranzas.ts): sin fecha en CUANDO
+ * PAGO, sin un pago de la aplicación que la cubra, con día de vencimiento cargado y ya vencida, de
+ * una póliza activa que no se dio de baja ese mes. Las de débito automático no cuentan: se cobran
+ * solas y el semáforo no las persigue. Las IMPUTADAS sí: la compañía está paga, pero el cliente debe.
+ *
+ * Los meses se enganchan por la póliza (`poliza_id`), que es lo que el cierre de mes copia de una
+ * fila a la del mes siguiente. `polizaId` acota la consulta a una sola (la fila que se acaba de editar).
+ */
+export function deudasAnteriores(periodo: string, polizaId: number | null, hoy = hoyLocal()): Map<number, CuotaAdeudada[]> {
+  const crudas = db()
+    .prepare(
+      `SELECT c.fila_id, c.periodo, c.poliza_id, c.dia_vencimiento_numero, c.cuota, c.cuota_monto,
+              COALESCE(c.forma_pago, p.forma_pago) AS forma_pago,
+              (
+                EXISTS (SELECT 1 FROM pagos pg WHERE pg.cuota_fila_id = c.fila_id AND pg.estado_cobro = 'IMPUTADO')
+                OR EXISTS (SELECT 1 FROM pagos pg WHERE pg.poliza_id = c.poliza_id AND pg.periodo = c.periodo AND pg.estado_cobro = 'IMPUTADO')
+              ) AS imputada
+         FROM cuotas_mes c
+         LEFT JOIN polizas p ON p.id = c.poliza_id
+        WHERE c.periodo < ?
+          AND c.poliza_id IS NOT NULL
+          ${polizaId === null ? '' : 'AND c.poliza_id = ?'}
+          AND c.dada_de_baja = 0
+          AND (c.pago IS NULL OR TRIM(c.pago) = '')
+          AND c.dia_vencimiento_numero IS NOT NULL
+          AND COALESCE(p.activa, 1) = 1
+          AND NOT ${PAGO_QUE_CUBRE_LA_CUOTA}
+        ORDER BY c.poliza_id, c.periodo`,
+    )
+    .all(...(polizaId === null ? [periodo] : [periodo, polizaId])) as CuotaImpagaCruda[]
+
+  const porPoliza = new Map<number, CuotaAdeudada[]>()
+  for (const cruda of crudas) {
+    if (esDebitoAutomatico(cruda.forma_pago)) continue
+    const vencimiento = fechaDeVencimiento(cruda.periodo, cruda.dia_vencimiento_numero)
+    // Todavía no venció (pasa al mirar el mes que viene antes de que termine éste): no es deuda.
+    if (!vencimiento || vencimiento >= hoy) continue
+    const lista = porPoliza.get(cruda.poliza_id) ?? []
+    lista.push({
+      filaId: cruda.fila_id,
+      periodo: cruda.periodo,
+      diaVencimiento: cruda.dia_vencimiento_numero,
+      vencimiento,
+      cuota: cruda.cuota,
+      cuotaMonto: cruda.cuota_monto,
+      imputada: cruda.imputada === 1,
+    })
+    porPoliza.set(cruda.poliza_id, lista)
+  }
+  return porPoliza
+}
+
+function conDeudaAnterior(fila: FilaCartera, deudas: Map<number, CuotaAdeudada[]>): FilaCartera {
+  if (fila.polizaId === null) return fila
+  const deuda = deudas.get(fila.polizaId)
+  return deuda ? { ...fila, deudaAnterior: deuda } : fila
 }
 
 function buscarFila(filaId: string): FilaCruda {
@@ -350,8 +428,14 @@ function buscarFila(filaId: string): FilaCruda {
   return fila
 }
 
+/**
+ * La fila recién editada, tal como la arma la planilla: con lo que la póliza debe de antes, así la
+ * pantalla que la reemplaza en memoria no pierde el «Debe desde…» al tocar una celda o cobrar.
+ */
 function devolverFila(filaId: string): FilaCartera {
-  return aFila(buscarFila(filaId), diasCoberturaPorCompania())
+  const fila = aFila(buscarFila(filaId), diasCoberturaPorCompania())
+  if (fila.polizaId === null) return fila
+  return conDeudaAnterior(fila, deudasAnteriores(fila.periodo, fila.polizaId))
 }
 
 /**
@@ -658,7 +742,7 @@ export function editarCelda(filaId: string, campo: CampoEditable, valor: string,
 
   const nuevo = limpiar(valor)
   const anterior = limpiar((fila as unknown as Record<string, unknown>)[destino.columna === 'nombre' ? 'nombre' : campoALectura(campo)])
-  if (nuevo === anterior) return aFila(fila, diasCoberturaPorCompania())
+  if (nuevo === anterior) return devolverFila(fila.fila_id)
 
   let tabla = destino.tabla
   let id = idDelDestino(destino, fila)
