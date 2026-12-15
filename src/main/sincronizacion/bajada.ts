@@ -23,7 +23,7 @@ import {
   limpiar,
 } from '../importacion/normalizar'
 import { db, type BaseDeDatos } from '../db/base'
-import { anotarEvento } from './cola'
+import { anotarEvento, filasARealinear, realineadas } from './cola'
 import { repiteEncabezados } from '../importacion/encabezados'
 import { esPestanaDeAnexos, guardarAnexoDeLaHoja } from './anexos'
 import { refrescarLayoutSiCambio } from './columnas'
@@ -396,11 +396,21 @@ export async function bajarCambios(
   resultado.llamadas++
   resultado.pestanasLeidas = lecturas.length
 
+  // 18.1.14: las filas cuyo cambio local se descartó (ver `descartarFallidas` en cola.ts) se vuelven a
+  // escribir enteras con lo que dice la base, aunque la base no haya cambiado.
+  const aRealinear = filasARealinear()
+  const resueltas: string[] = []
   for (const lectura of lecturas) {
     const pestana = contexto.porTitulo.get(lectura.titulo)
     if (!pestana) continue
-    aplicarPestana(pestana, lectura.valores, resultado, filasBloqueadas)
+    aplicarPestana(pestana, lectura.valores, resultado, filasBloqueadas, aRealinear)
+    // Una pestaña que vino vacía no se aplicó (ver más abajo): sus filas siguen esperando.
+    if (resultado.pestanasVaciasIgnoradas.includes(pestana.titulo)) continue
+    for (const [filaId, titulo] of aRealinear) {
+      if (titulo === pestana.titulo && !filasBloqueadas.has(filaId)) resueltas.push(filaId)
+    }
   }
+  if (resueltas.length > 0) realineadas(resueltas)
   return resultado
 }
 
@@ -409,6 +419,7 @@ function aplicarPestana(
   valores: string[][],
   resultado: ResultadoBajada,
   filasBloqueadas: Set<string>,
+  aRealinear: Map<string, string> = new Map(),
 ): void {
   // 12.7: si otra computadora le agregó una columna a la pestaña desde que se leyó la estructura, la
   // fila de encabezados recién leída lo dice. El mapeo se rehace ANTES de mirar las filas, si no el
@@ -488,6 +499,9 @@ function aplicarPestana(
 
       const conocida = conocidas.get(id)
       const huella = huellaDeFila(celdas, columnaId)
+      // Un cambio de acá que se descartó sin subir: la copia cruda dice lo mismo que la base, pero las
+      // tablas tienen el valor que nunca viajó. Se escribe la fila entera, como si fuera la primera vez.
+      const realinear = aRealinear.get(id) === pestana.titulo
       if (!conocida) {
         // Tiene _ID pero no la conocemos: vino de otra computadora. La incorpora la importación… salvo
         // que sea un adjunto o un comentario (12.6): ésos se guardan acá mismo, así un comentario
@@ -501,7 +515,7 @@ function aplicarPestana(
         if (!resultado.pestanasConFilasNuevas.includes(pestana.titulo)) resultado.pestanasConFilasNuevas.push(pestana.titulo)
         continue
       }
-      if (conocida.huella === huella && conocida.en_la_hoja === 1) {
+      if (conocida.huella === huella && conocida.en_la_hoja === 1 && !realinear) {
         // Sin cambios en el contenido, pero si otra computadora borró un renglón más arriba la fila
         // ahora está en otro número: se anota, porque el número es lo que las reparaciones y los
         // desempates usan para saber cuál es el renglón original. No cuenta como fila cambiada.
@@ -523,7 +537,8 @@ function aplicarPestana(
         const encabezado = encabezados[columna] ?? ''
         if (!encabezado) continue
         const remoto = limpiar(celdas[columna])
-        const anterior = limpiar(anteriores[encabezado] ?? '')
+        // Realineando, lo «anterior» no se sabe (las tablas pueden tener cualquier cosa): se aplica todo.
+        const anterior = realinear ? '\u0000' : limpiar(anteriores[encabezado] ?? '')
         if (remoto === anterior) continue
         nuevos[encabezado] = remoto
         if (pestana.tipo === 'APP_PRESUPUESTOS' && (campo === 'opciones_json' || campo === 'opciones')) opcionesCambiadas = true

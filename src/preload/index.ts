@@ -295,6 +295,7 @@ const api: ApiDm = {
     panel: () => invocar('sincronizacion:panel'),
     ahora: (completa) => invocar('sincronizacion:ahora', completa),
     reintentar: () => invocar('sincronizacion:reintentar'),
+    descartar: (ids) => invocar('sincronizacion:descartar', ids),
     respaldarAhora: () => invocar('sincronizacion:respaldarAhora'),
     alCambiarEstado: (escuchar) => suscribir('sincronizacion:estado', escuchar),
     alCambiarLosDatos: (escuchar) => suscribir('datos:cambiaron', escuchar),

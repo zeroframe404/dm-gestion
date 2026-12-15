@@ -285,6 +285,7 @@ export interface ApiDm {
     panel: Remota<'sincronizacion:panel'>
     ahora: Remota<'sincronizacion:ahora'>
     reintentar: Remota<'sincronizacion:reintentar'>
+    descartar: Remota<'sincronizacion:descartar'>
     respaldarAhora: Remota<'sincronizacion:respaldarAhora'>
     alCambiarEstado: Suscripcion<'sincronizacion:estado'>
     /** Bajaron datos de otra computadora: qué pestañas cambiaron, para que la pantalla se recargue. */

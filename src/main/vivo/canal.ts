@@ -555,6 +555,14 @@ export class CanalEnVivo {
     await this.aplicarLaGrilla(foto)
     this.motor().apurarSubida()
     await alLlegarAvisoDeMensajes(this.quien)
+    // 18.1.14: la verificación del día contra la base (ver `verificarContraLaBase` en motor.ts). Va al
+    // final y sin esperarla: lee todas las pestañas y no tiene por qué demorar nada de lo de arriba.
+    // Si ya se hizo hoy, no hace nada; si el motor estaba ocupado, se reprograma sola.
+    void this.motor()
+      .verificarContraLaBase()
+      .catch((error: unknown) => {
+        if (!esFallaDeRed(error)) console.error('[vivo] No se pudo verificar contra la base:', error instanceof Error ? error.message : error)
+      })
   }
 
   /** El motor de esta computadora: el del programa, o el que armó el banco de pruebas. */

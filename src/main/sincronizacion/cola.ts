@@ -363,6 +363,216 @@ export function reintentarFallidas(): number {
     .run().changes
 }
 
+// ---------------------------------------------------------------------------
+// Descartar lo que no se pudo subir, y realinear esas filas con la base (18.1.14)
+// ---------------------------------------------------------------------------
+//
+// Una entrada en «no se pudo» FRENA SU FILA: la bajada no la toca para no pisar el cambio que todavía
+// no viajó (ver `filasConPendientes`). Eso está bien por un rato, pero en las sucursales aparecieron
+// entradas de agosto, septiembre y noviembre que seguían ahí en diciembre: cada una de esas filas
+// llevaba meses sin recibir nada de la base, así que esa computadora mostraba otra cosa que el VPS y
+// que las demás, y el «10 cambios sin subir» de la barra no se iba nunca.
+//
+// Descartar no es sólo sacar la entrada. El cambio local ya está en las tablas de esta computadora y
+// la copia cruda de la fila (`filas_crudas`) sigue diciendo lo mismo que la base —el cambio nunca
+// subió—, así que la bajada vería la fila «sin cambios» y no la tocaría nunca: el valor que no está en
+// el VPS se quedaría acá para siempre. Por eso la fila queda anotada para REALINEAR: la próxima bajada
+// de su pestaña la vuelve a escribir entera con lo que dice la base (ver `aplicarPestana` en bajada.ts).
+
+const CLAVE_A_REALINEAR = 'filas_a_realinear'
+
+/**
+ * Lo que la bajada tiene que volver a escribir entero con lo que dice la base, `fila_id → pestaña`.
+ * Vive en `estado_sync` y no en memoria: si el programa se cierra antes de que baje, sigue pendiente.
+ */
+export function filasARealinear(): Map<string, string> {
+  const crudo = leerMarca(CLAVE_A_REALINEAR)
+  if (!crudo) return new Map()
+  try {
+    return new Map(Object.entries(JSON.parse(crudo) as Record<string, string>))
+  } catch {
+    return new Map()
+  }
+}
+
+function guardarARealinear(mapa: Map<string, string>): void {
+  guardarMarca(CLAVE_A_REALINEAR, JSON.stringify(Object.fromEntries(mapa)))
+}
+
+/** Las filas que ya se realinearon (o que la base ya no tiene) salen de la lista. */
+export function realineadas(filaIds: Iterable<string>): void {
+  const mapa = filasARealinear()
+  let cambio = false
+  for (const id of filaIds) cambio = mapa.delete(id) || cambio
+  if (cambio) guardarARealinear(mapa)
+}
+
+/** Las pestañas que tienen alguna fila esperando realinearse: son las que hay que bajar. */
+export function pestanasARealinear(): string[] {
+  return [...new Set(filasARealinear().values())]
+}
+
+/** Desde cuántos días un cambio que no se pudo subir se reintenta una última vez y, si vuelve a fallar, se descarta. */
+export const DIAS_PARA_ULTIMA_OPORTUNIDAD = 3
+/** Desde cuántos días se descarta directamente: tuvo un mes de reintentos y el botón de la pantalla. */
+export const DIAS_PARA_DESCARTAR_SOLO = 30
+const CLAVE_ULTIMA_OPORTUNIDAD = 'fallidas_en_ultima_oportunidad'
+const ERROR_DE_RED = /ENOTFOUND|ECONNREFUSED|ECONNRESET|EAI_AGAIN|ETIMEDOUT|ENETUNREACH|network|socket hang up|No se pudo conectar|fetch failed|aborted|sin conexi/i
+
+/**
+ * Qué hacer con lo que quedó en «no se pudo». Lo llama el motor en la verificación contra la base
+ * (`verificarContraLaBase`), que corre SÓLO con la base contestando: así lo que falló por falta de
+ * internet se reintenta con internet, y nada se descarta por haber estado sin conexión.
+ *
+ * - Falló por la red: vuelve a la cola. Ahora hay conexión; no hay nada que decidir.
+ * - Un «crear»: no se toca. Es una fila que no está en ningún otro lado (ver `descartarFallidas`).
+ * - Más de `DIAS_PARA_DESCARTAR_SOLO` días: se descarta y la fila se realinea con la base.
+ * - Más de `DIAS_PARA_ULTIMA_OPORTUNIDAD` días: la primera vez vuelve a la cola, anotada; si en la
+ *   verificación siguiente sigue en «no se pudo», se descarta.
+ * - Lo más nuevo queda como está, a la vista, con su botón.
+ */
+export function resolverFallidasViejas(ahora = new Date()): { reintentadas: number; descartadas: EntradaDescartada[] } {
+  const base = db()
+  const fallidas = base
+    .prepare(`SELECT id, operacion, creado_en, ultimo_error FROM cola_sync WHERE estado = 'fallido'`)
+    .all() as Array<{ id: number; operacion: OperacionSync; creado_en: string; ultimo_error: string | null }>
+  let anotadas: number[] = []
+  try {
+    anotadas = JSON.parse(leerMarca(CLAVE_ULTIMA_OPORTUNIDAD) ?? '[]') as number[]
+  } catch {
+    anotadas = []
+  }
+  const yaTuvieronOtra = new Set(anotadas)
+  const limiteUltima = new Date(ahora.getTime() - DIAS_PARA_ULTIMA_OPORTUNIDAD * 86_400_000).toISOString()
+  const limiteDescarte = new Date(ahora.getTime() - DIAS_PARA_DESCARTAR_SOLO * 86_400_000).toISOString()
+  const aReintentar: number[] = []
+  const aDescartar: number[] = []
+  const enUltimaOportunidad: number[] = []
+  for (const fila of fallidas) {
+    if (ERROR_DE_RED.test(fila.ultimo_error ?? '') && !yaTuvieronOtra.has(fila.id)) {
+      aReintentar.push(fila.id)
+      if (fila.operacion !== 'crear' && fila.creado_en < limiteUltima) enUltimaOportunidad.push(fila.id)
+      continue
+    }
+    if (fila.operacion === 'crear' || fila.creado_en >= limiteUltima) continue
+    if (fila.creado_en < limiteDescarte || yaTuvieronOtra.has(fila.id)) aDescartar.push(fila.id)
+    else {
+      aReintentar.push(fila.id)
+      enUltimaOportunidad.push(fila.id)
+    }
+  }
+  const descartadas = descartarFallidas({
+    ids: aDescartar,
+    motivo: 'Descartado solo: llevaba días sin poder subir. La fila quedó como está en la base del VPS.',
+  })
+  if (aReintentar.length > 0) {
+    const reintentar = base.prepare(`UPDATE cola_sync SET estado = 'pendiente', intentos = 0, proximo_intento = NULL WHERE id = ? AND estado = 'fallido'`)
+    base.transaction(() => {
+      for (const id of aReintentar) reintentar.run(id)
+    })()
+  }
+  // Las que ya tuvieron su última oportunidad y todavía la están usando (siguen reintentando) no salen
+  // de la lista: si no, la verificación siguiente las encontraría en «no se pudo» sin anotar y les daría
+  // otra, y otra.
+  const siguenReintentando = base.prepare(`SELECT 1 FROM cola_sync WHERE id = ? AND estado = 'pendiente'`)
+  const quedan = anotadas.filter((id) => !aDescartar.includes(id) && siguenReintentando.get(id) !== undefined)
+  guardarMarca(CLAVE_ULTIMA_OPORTUNIDAD, JSON.stringify([...new Set([...quedan, ...enUltimaOportunidad])]))
+  return { reintentadas: aReintentar.length, descartadas }
+}
+
+export interface EntradaDescartada {
+  id: number
+  operacion: OperacionSync
+  pestana: string
+  filaId: string
+  campos: string[]
+  creadoEn: string
+  usuarioNombre: string | null
+}
+
+/**
+ * Saca de la cola las entradas en «no se pudo» y deja sus filas para realinear con la base.
+ *
+ * No se borran: quedan `listo` con el motivo, igual que las pisadas, así la bitácora de la cola sigue
+ * diciendo qué pasó con ese cambio durante la semana que se guardan (`limpiarViejas`).
+ *
+ * - Con `ids`, sólo ésas (el botón de cada renglón de la pantalla).
+ * - Con `anterioresA`, sólo las creadas antes de esa fecha, y NUNCA un «crear»: una fila nueva que no
+ *   llegó a la base no está en ningún otro lado, y eso lo decide una persona desde la pantalla, no el
+ *   programa solo. Un «actualizar» o un «borrar» que lleva días sin poder subir, en cambio, ya perdió:
+ *   la base y las otras computadoras siguieron sin él.
+ */
+export function descartarFallidas(opciones: { ids?: number[]; anterioresA?: string; motivo: string }): EntradaDescartada[] {
+  const base = db()
+  const filtros = [`estado = 'fallido'`]
+  const parametros: Array<string | number> = []
+  if (opciones.ids) {
+    if (opciones.ids.length === 0) return []
+    filtros.push(`id IN (${opciones.ids.map(() => '?').join(', ')})`)
+    parametros.push(...opciones.ids)
+  }
+  if (opciones.anterioresA) {
+    filtros.push(`creado_en < ?`, `operacion <> 'crear'`)
+    parametros.push(opciones.anterioresA)
+  }
+  const filas = base
+    .prepare(
+      `SELECT id, operacion, pestana, fila_id, campos_json, creado_en, usuario_nombre FROM cola_sync WHERE ${filtros.join(' AND ')} ORDER BY id`,
+    )
+    .all(...parametros) as Array<{
+    id: number
+    operacion: OperacionSync
+    pestana: string
+    fila_id: string
+    campos_json: string
+    creado_en: string
+    usuario_nombre: string | null
+  }>
+  if (filas.length === 0) return []
+  const cerrar = base.prepare(`UPDATE cola_sync SET estado = 'listo', subido_en = ?, proximo_intento = NULL, ultimo_error = ? WHERE id = ?`)
+  const ahora = ahoraIso()
+  const mapa = filasARealinear()
+  base.transaction(() => {
+    for (const fila of filas) {
+      cerrar.run(ahora, opciones.motivo.slice(0, 500), fila.id)
+      mapa.set(fila.fila_id, fila.pestana)
+    }
+    guardarARealinear(mapa)
+  })()
+  return filas.map((fila) => ({
+    id: fila.id,
+    operacion: fila.operacion,
+    pestana: fila.pestana,
+    filaId: fila.fila_id,
+    campos: Object.keys(JSON.parse(fila.campos_json) as Record<string, string>),
+    creadoEn: fila.creado_en,
+    usuarioNombre: fila.usuario_nombre,
+  }))
+}
+
+/**
+ * Cierra entradas que NUNCA van a poder subir —la fila o la pestaña ya no están en la base— y deja su
+ * fila para realinear. Hasta la 18.1.13 quedaban en «no se pudo» para siempre: no había nada que
+ * reintentar, pero frenaban la fila y encendían el aviso de la barra en esa computadora.
+ */
+export function cerrarSinArreglo(ids: number[], motivo: string): void {
+  if (ids.length === 0) return
+  const base = db()
+  const leer = base.prepare('SELECT fila_id, pestana FROM cola_sync WHERE id = ?')
+  const cerrar = base.prepare(`UPDATE cola_sync SET estado = 'listo', subido_en = ?, proximo_intento = NULL, ultimo_error = ? WHERE id = ?`)
+  const mapa = filasARealinear()
+  const ahora = ahoraIso()
+  base.transaction(() => {
+    for (const id of ids) {
+      const fila = leer.get(id) as { fila_id: string; pestana: string } | undefined
+      if (!fila) continue
+      cerrar.run(ahora, motivo.slice(0, 500), id)
+      mapa.set(fila.fila_id, fila.pestana)
+    }
+    guardarARealinear(mapa)
+  })()
+}
+
 /**
  * Barre las entradas que nacieron rotas y no se pueden subir nunca.
  *

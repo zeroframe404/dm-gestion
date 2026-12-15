@@ -395,6 +395,7 @@ import {
   respaldarAhora,
   sincronizarAhora,
   volverAIntentar,
+  descartarLosQueFallaron,
 } from './servicios/sincronizacion'
 import {
   detectarDuplicados,
@@ -1175,6 +1176,12 @@ export function registrarIpc(): void {
     exigirRol('SUPER_ADMIN', 'ADMIN')
     exigirEdicion('administracion')
     return exito(volverAIntentar())
+  })
+  manejar('sincronizacion:descartar', (ids) => {
+    exigirRol('SUPER_ADMIN', 'ADMIN')
+    const actor = exigirEdicion('administracion')
+    const lista = Array.isArray(ids) ? ids.filter((id): id is number => Number.isInteger(id)) : undefined
+    return exito(descartarLosQueFallaron(actor, lista))
   })
   manejar('sincronizacion:respaldarAhora', async () => {
     exigirRol('SUPER_ADMIN', 'ADMIN')

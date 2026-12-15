@@ -578,6 +578,8 @@ export interface Canales {
   /** Sube lo pendiente y baja lo que haya. Con `completa`, relee todas las pestañas. */
   'sincronizacion:ahora': (completa: boolean) => Resultado<EstadoSincronizacion>
   'sincronizacion:reintentar': () => Resultado<number>
+  /** Saca de la cola lo que quedó en «no se pudo» (sin `ids`, todo) y deja esas filas como en la base (18.1.14). */
+  'sincronizacion:descartar': (ids?: number[]) => Resultado<number>
   'sincronizacion:respaldarAhora': () => Resultado<boolean>
 
   // Respaldos del GENERAL DE CLIENTES guardados EN EL SERVIDOR. Son otra cosa que los .xlsx de

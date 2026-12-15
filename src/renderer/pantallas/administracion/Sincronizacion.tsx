@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PanelSincronizacion } from '../../../shared/tipos'
 import { Icono } from '../../componentes/Icono'
-import { Alerta, Boton, Cargando, Etiqueta, Tarjeta, cx } from '../../componentes/ui'
+import { Alerta, Boton, Cargando, Dialogo, Etiqueta, Tarjeta, cx } from '../../componentes/ui'
 import { useEsDemo } from '../../canal'
 import { usePuedeEditar } from '../../contexto/Permisos'
 import { RespaldosDelServidor } from './RespaldosDelServidor'
@@ -60,6 +60,8 @@ export function Sincronizacion() {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  /** Qué se está por descartar: `'todas'` o el id de un renglón. Pide confirmación (18.1.14). */
+  const [aDescartar, setADescartar] = useState<'todas' | number | null>(null)
 
   const cargar = useCallback(async () => {
     const resultado = await window.dm.sincronizacion.panel()
@@ -146,7 +148,7 @@ export function Sincronizacion() {
           <Dato etiqueta="Última subida" valor={fecha(estado.ultimaSubida)} />
         </div>
         {estado.fallidas > 0 && (
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Boton
               tamano="sm"
               cargando={ocupado === 'reintentar'}
@@ -161,9 +163,47 @@ export function Sincronizacion() {
             >
               Volver a intentar los que fallaron
             </Boton>
+            <Boton tamano="sm" variante="fantasma" cargando={ocupado === 'descartar'} disabled={!puedeEditar} onClick={() => setADescartar('todas')}>
+              Descartar los que fallaron
+            </Boton>
+            <span className="text-xs text-slate-500">
+              Lo que lleva días sin poder subir se descarta solo y esa fila queda como está en el VPS.
+            </span>
           </div>
         )}
       </Tarjeta>
+
+      <Dialogo
+        abierto={aDescartar !== null}
+        titulo={aDescartar === 'todas' ? 'Descartar los cambios que no se pudieron subir' : 'Descartar este cambio'}
+        alCerrar={() => setADescartar(null)}
+        pie={
+          <>
+            <Boton variante="fantasma" onClick={() => setADescartar(null)}>
+              Cancelar
+            </Boton>
+            <Boton
+              variante="peligro"
+              onClick={() => {
+                const cual = aDescartar
+                setADescartar(null)
+                void correr('descartar', async () => {
+                  const r = await window.dm.sincronizacion.descartar(cual === 'todas' || cual === null ? undefined : [cual])
+                  if (r.ok) setAviso(`${r.datos} ${r.datos === 1 ? 'cambio descartado' : 'cambios descartados'}: esas filas quedan como están en el VPS.`)
+                  else setError(r.error)
+                })
+              }}
+            >
+              Descartar
+            </Boton>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600">
+          El cambio no llegó nunca a la base del VPS. Al descartarlo, esa fila vuelve a quedar en esta computadora exactamente como está en el
+          VPS, igual que en las demás computadoras. Si el dato hacía falta, se vuelve a cargar a mano.
+        </p>
+      </Dialogo>
 
       <Tarjeta titulo="Cola de subida" descripcion="Lo que todavía no llegó a la base del VPS. Si no hay internet, espera acá sin perderse." alRas>
         <div className="max-h-72 overflow-auto">
@@ -176,12 +216,13 @@ export function Sincronizacion() {
                 <th className={encabezado}>Campos</th>
                 <th className={encabezado}>Quién</th>
                 <th className={encabezado}>Estado</th>
+                <th className={encabezado} />
               </tr>
             </thead>
             <tbody>
               {panel.cola.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-3 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-3 py-8 text-center text-slate-500">
                     {estado.configurada
                       ? `No hay nada esperando: todo lo de esta computadora ya está en la base del VPS.`
                       : `No hay nada encolado todavía. Cuando haya conexión con la base, lo que se vaya tocando va a aparecer acá hasta que suba.`}
@@ -197,15 +238,26 @@ export function Sincronizacion() {
                   <td className="px-3 py-2 text-slate-600">{entrada.usuarioNombre ?? '—'}</td>
                   <td className="px-3 py-2">
                     {entrada.estado === 'fallido' ? (
-                      <span title={entrada.ultimoError ?? undefined}>
-                        <Etiqueta tono="peligro">No se pudo</Etiqueta>
-                      </span>
+                      <div className="flex max-w-xs flex-col gap-1">
+                        <span title={entrada.ultimoError ?? undefined}>
+                          <Etiqueta tono="peligro">No se pudo</Etiqueta>
+                        </span>
+                        {/* El motivo a la vista (18.1.14): hasta acá sólo aparecía pasando el mouse. */}
+                        {entrada.ultimoError && <span className="text-[11px] leading-snug text-slate-500">{entrada.ultimoError}</span>}
+                      </div>
                     ) : entrada.intentos > 0 ? (
                       <span title={entrada.ultimoError ?? undefined}>
                         <Etiqueta tono="aviso">Reintentando ({entrada.intentos})</Etiqueta>
                       </span>
                     ) : (
                       <Etiqueta tono="neutro">Esperando</Etiqueta>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {entrada.estado === 'fallido' && puedeEditar && (
+                      <Boton tamano="sm" variante="fantasma" onClick={() => setADescartar(entrada.id)}>
+                        Descartar
+                      </Boton>
                     )}
                   </td>
                 </tr>

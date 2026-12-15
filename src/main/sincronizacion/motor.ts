@@ -29,8 +29,12 @@ import {
   leerMarca,
   limpiarImposibles,
   limpiarViejas,
+  pestanasARealinear,
   pestanasPendientes,
   proximoReintento,
+  filasARealinear,
+  realineadas,
+  resolverFallidasViejas,
 } from './cola'
 import { bajarCambios, type ResultadoBajada } from './bajada'
 import { leerContexto, type ContextoHoja } from './hoja'
@@ -51,6 +55,20 @@ const RESPIRO_DE_LA_SUBIDA_MS = 100
  * enseguida por definición.
  */
 const VUELTAS_SEGUIDAS_MAXIMAS = 5
+
+/**
+ * Cada cuánto se mira si toca la verificación contra la base (18.1.14). Mirar no cuesta nada: la
+ * verificación de verdad corre una vez por día (o cuando hay filas para realinear).
+ */
+const MIRAR_LA_VERIFICACION_CADA_MS = 60 * 60_000
+/** Si al llegar su turno el motor estaba ocupado, se vuelve a probar enseguida, no en una hora. */
+const REINTENTAR_LA_VERIFICACION_MS = 2 * 60_000
+
+/** El día de hoy en la hora de la computadora, `2026-12-15`: la verificación es una por día de trabajo. */
+function hoy(): string {
+  const ahora = new Date()
+  return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`
+}
 
 /**
  * Arranca un ciclo del temporizador sin dejar la promesa suelta. Antes acá había un `void`: si el
@@ -112,6 +130,12 @@ export interface OpcionesMotor {
    */
   subirArchivos?: () => Promise<{ subidos: number; fallidos: number }>
   hayArchivosPendientes?: () => boolean
+  /**
+   * La verificación diaria contra la base (18.1.14, ver `verificarContraLaBase`). La prende el motor
+   * del programa; los motores armados a mano en el banco de pruebas la dejan apagada, así una prueba
+   * no se encuentra con una lectura de todas las pestañas que no pidió.
+   */
+  verificacionDiaria?: () => boolean
 }
 
 /**
@@ -173,6 +197,8 @@ export class MotorDeSincronizacion {
   private tandaPartida = false
   /** El reloj puntual que despierta a lo que quedó esperando un reintento (ver `programarElReintentoDeLaCola`). */
   private reintento: NodeJS.Timeout | null = null
+  /** El reloj que mira si toca la verificación contra la base (ver `verificarContraLaBase`). */
+  private verificacion: NodeJS.Timeout | null = null
   /** Pestañas donde la base rechazó una escritura: se bajan apenas la subida suelta el turno (14.0). */
   private readonly pisadas = new Set<string>()
   private contexto: ContextoHoja | null = null
@@ -212,6 +238,8 @@ export class MotorDeSincronizacion {
     this.apuro = null
     if (this.reintento) clearTimeout(this.reintento)
     this.reintento = null
+    if (this.verificacion) clearTimeout(this.verificacion)
+    this.verificacion = null
     this.hayMas = false
     this.encendido = false
     this.contexto = null
@@ -500,6 +528,105 @@ export class MotorDeSincronizacion {
   }
 
   /**
+   * ¿Toca verificar? Una vez por día, y además siempre que haya filas esperando realinearse (un
+   * cambio descartado, ver `descartarFallidas` en cola.ts).
+   */
+  tocaVerificar(): boolean {
+    return leerMarca('ultima_verificacion') !== hoy() || pestanasARealinear().length > 0
+  }
+
+  /**
+   * LA VERIFICACIÓN CONTRA LA BASE (18.1.14). Que todas las computadoras muestren lo mismo que el VPS.
+   *
+   * El canal en vivo trae lo que cambia, pestaña por pestaña, y casi siempre alcanza. Pero en diciembre
+   * aparecieron sucursales con filas distintas de la base y de las otras computadoras: cambios en «no se
+   * pudo» desde agosto que frenaban su fila (la bajada no toca una fila con algo sin subir) y que nadie
+   * miraba. Desde la 14.0 no había ningún momento en que una computadora comparara TODO contra la base:
+   * sólo «Forzar bajada completa», a mano.
+   *
+   * Ahora, una vez por día y con la base contestando:
+   *   1. Lo que quedó en «no se pudo» se resuelve (ver `resolverFallidasViejas`): lo que falló por la
+   *      red vuelve a la cola, lo viejo se descarta y su fila se realinea.
+   *   2. Se sube lo pendiente.
+   *   3. Se leen TODAS las pestañas y se comparan fila por fila contra esta computadora: lo distinto se
+   *      corrige con lo que dice la base. Las filas nuevas se importan, acotado a sus pestañas.
+   *
+   * No cambia nada del lado del servidor ni del protocolo: es una bajada, la misma de siempre, de todas
+   * las pestañas. La versión normal y la beta la pueden correr juntas sin pisarse.
+   */
+  async verificarContraLaBase(opciones: { forzar?: boolean } = {}): Promise<ResultadoBajada | null> {
+    if (!opciones.forzar && !this.opciones.verificacionDiaria?.()) return null
+    this.programarLaVerificacion(MIRAR_LA_VERIFICACION_CADA_MS)
+    if (!opciones.forzar && !this.tocaVerificar()) return null
+    if (this.trabajando || this.importando || !this.encendido) {
+      if (this.encendido) this.programarLaVerificacion(REINTENTAR_LA_VERIFICACION_MS)
+      return null
+    }
+    const fuente = this.opciones.crearFuente()
+    if (!fuente) return null
+
+    let contexto: ContextoHoja
+    try {
+      contexto = await this.conContexto(fuente, true)
+    } catch (error) {
+      this.registrarFalla(error, 'verificación contra la base')
+      return null
+    }
+
+    const { reintentadas, descartadas } = resolverFallidasViejas()
+    if (reintentadas > 0) anotarEvento('motor', `${reintentadas} cambios que no se habían podido subir vuelven a la cola para un último intento.`)
+    if (descartadas.length > 0) {
+      const detalle = descartadas
+        .slice(0, 10)
+        .map((d) => `${d.pestana} (${d.campos.join(', ') || d.operacion}, del ${d.creadoEn.slice(0, 10)}${d.usuarioNombre ? `, ${d.usuarioNombre}` : ''})`)
+        .join('; ')
+      anotarEvento(
+        'motor',
+        `Se descartaron ${descartadas.length} cambios que llevaban días sin poder subir; esas filas quedan como están en la base del VPS: ${detalle}${descartadas.length > 10 ? '…' : ''}.`,
+        { filas: descartadas.length, conError: true },
+      )
+    }
+    // Las filas a realinear de pestañas que ya no están en la base no se van a poder bajar nunca.
+    const huerfanas = [...filasARealinear()].filter(([, titulo]) => !contexto.porTitulo.has(titulo)).map(([filaId]) => filaId)
+    if (huerfanas.length > 0) realineadas(huerfanas)
+
+    if (cuantasListasParaSubir() > 0) await this.ciclarSubida()
+    if (this.trabajando || this.importando) {
+      this.programarLaVerificacion(REINTENTAR_LA_VERIFICACION_MS)
+      return null
+    }
+    const arranque = Date.now()
+    const titulos = contexto.pestanas.map((p) => p.titulo)
+    const resultado = await this.seguir(this.correrBajada(fuente, false, filasConPendientes(), { soloEstasPestanas: titulos }))
+    if (!resultado) {
+      this.programarLaVerificacion(REINTENTAR_LA_VERIFICACION_MS)
+      return null
+    }
+    guardarMarca('ultima_verificacion', hoy())
+    const corregidas = resultado.filasCambiadas + resultado.filasQueYaNoEstan
+    anotarEvento(
+      'verificación',
+      corregidas === 0 && resultado.filasNuevas === 0
+        ? `Verificación contra la base: las ${resultado.pestanasLeidas} pestañas coinciden con el VPS.`
+        : `Verificación contra la base: se corrigieron ${resultado.filasCambiadas} filas distintas, ${resultado.filasNuevas} que faltaban y ${resultado.filasQueYaNoEstan} que ya no están en el VPS.`,
+      { filas: corregidas + resultado.filasNuevas, duracionMs: Date.now() - arranque },
+    )
+    return resultado
+  }
+
+  /** Arma (o rearma) el reloj que mira si toca la verificación. Uno solo a la vez. */
+  private programarLaVerificacion(ms: number): void {
+    if (this.verificacion) clearTimeout(this.verificacion)
+    this.verificacion = null
+    if (!this.encendido) return
+    this.verificacion = setTimeout(() => {
+      this.verificacion = null
+      enSegundoPlano(this.verificarContraLaBase(), 'la verificación contra la base')
+    }, ms)
+    this.verificacion.unref?.()
+  }
+
+  /**
    * El canal en vivo avisó que estas pestañas cambiaron: se bajan sólo ésas, ya.
    *
    * Es el camino por el que llega lo que escribió otra sucursal. Hace lo mismo que `ciclarBajada`
@@ -627,6 +754,8 @@ export class MotorDeSincronizacion {
           this.importando = false
         }
       }
+      // «Forzar bajada completa» leyó todas las pestañas: vale como la verificación del día.
+      if (completa) guardarMarca('ultima_verificacion', hoy())
       if (trajoAlgo || completa) {
         anotarEvento(
           'bajada',

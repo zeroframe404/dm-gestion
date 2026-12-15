@@ -19,7 +19,18 @@ import { ErrorDeNegocio } from '../src/main/servicios/errores'
 import { obtenerMotor, usarFuenteDePrueba } from '../src/main/servicios/sincronizacion'
 import { ErrorDelServidorVps } from '../src/main/vps/fuenteVps'
 import { avisarRechazo, avisosDeRechazos, listarRechazos } from '../src/main/servicios/rechazos'
-import { apurarAgrupadas, cuantasFallidas, cuantasPendientes, encolar, esperaDeReintento, usarDespertadorDeLaCola } from '../src/main/sincronizacion/cola'
+import {
+  apurarAgrupadas,
+  cuantasFallidas,
+  cuantasPendientes,
+  descartarFallidas,
+  encolar,
+  esperaDeReintento,
+  filasARealinear,
+  pestanasARealinear,
+  resolverFallidasViejas,
+  usarDespertadorDeLaCola,
+} from '../src/main/sincronizacion/cola'
 import { leerContexto } from '../src/main/sincronizacion/hoja'
 import { MotorDeSincronizacion } from '../src/main/sincronizacion/motor'
 import { hacerRespaldo, listarRespaldos, rotar, tocaRespaldar, type ServicioDeRespaldo } from '../src/main/sincronizacion/respaldo'
@@ -661,6 +672,94 @@ test('las entradas que no se pueden subir nunca se barren al encender', async ()
     0,
     'la entrada muerta se borró',
   )
+  cerrarBaseDeDatos()
+})
+
+/** Deja la entrada de la cola de esa fila en «no se pudo», como quedaban en las sucursales. */
+function trabarEnFallido(db: BaseDeDatos, filaId: string, creadoEn: string, error = 'La base contestó 400'): number {
+  const { id } = db.prepare(`SELECT id FROM cola_sync WHERE fila_id = ? AND estado = 'pendiente' ORDER BY id DESC LIMIT 1`).get(filaId) as { id: number }
+  db.prepare(`UPDATE cola_sync SET estado = 'fallido', intentos = 8, creado_en = ?, ultimo_error = ? WHERE id = ?`).run(creadoEn, error, id)
+  return id
+}
+
+function diasAtras(dias: number): string {
+  return new Date(Date.now() - dias * 86_400_000).toISOString()
+}
+
+test('un cambio trabado en «no se pudo» se descarta y la fila vuelve a mostrar lo del VPS', async () => {
+  const { motor, hoja, db: base } = await escenario()
+  const perez = fila(CLIENTES.perezAuto.nombre)
+  const enLaBase = enLaHoja(hoja, 'AGOSTO', perez.filaId, 'CUOTA')
+
+  editarCelda(perez.filaId, 'cuota', '$ 99.999', DANIEL)
+  const id = trabarEnFallido(base, perez.filaId, diasAtras(1))
+  assert.equal(cuantasFallidas(), 1)
+
+  // Trabada, la fila no baja: queda distinta del VPS aunque la hoja ni se toque.
+  await motor.ciclarBajada()
+  assert.equal(fila(CLIENTES.perezAuto.nombre).cuota, '$ 99.999', 'mientras está trabada la fila no se realinea')
+
+  const descartadas = descartarFallidas({ ids: [id], motivo: 'prueba' })
+  assert.equal(descartadas.length, 1)
+  assert.equal(cuantasFallidas(), 0, 'el aviso de la barra se apaga')
+  assert.deepEqual(pestanasARealinear(), ['AGOSTO'])
+
+  // La fila del VPS no cambió (misma huella) y aun así la bajada la vuelve a escribir entera.
+  await motor.ciclarBajadaDe(pestanasARealinear())
+  assert.equal(fila(CLIENTES.perezAuto.nombre).cuota, enLaBase, 'la fila quedó igual que en el VPS')
+  assert.equal(filasARealinear().size, 0, 'y sale de la lista de realinear')
+  assert.equal(enLaHoja(hoja, 'AGOSTO', perez.filaId, 'CUOTA'), enLaBase, 'el VPS no se tocó')
+  cerrarBaseDeDatos()
+})
+
+test('lo que lleva días en «no se pudo» se resuelve solo; un «crear» y lo reciente no se tocan', async () => {
+  const { db: base } = await escenario()
+  const gonzalez = fila(CLIENTES.gonzalez.nombre)
+  const rodriguez = fila(CLIENTES.rodriguez.nombre)
+  const suarez = fila(CLIENTES.suarez.nombre)
+  const perez = fila(CLIENTES.perezAuto.nombre)
+
+  editarCelda(gonzalez.filaId, 'observaciones', 'viejísimo', DANIEL)
+  const viejo = trabarEnFallido(base, gonzalez.filaId, diasAtras(40))
+  editarCelda(rodriguez.filaId, 'observaciones', 'de hace una semana', DANIEL)
+  const semana = trabarEnFallido(base, rodriguez.filaId, diasAtras(7))
+  editarCelda(suarez.filaId, 'observaciones', 'de ayer', DANIEL)
+  const ayer = trabarEnFallido(base, suarez.filaId, diasAtras(1))
+  editarCelda(perez.filaId, 'observaciones', 'sin internet', DANIEL)
+  const red = trabarEnFallido(base, perez.filaId, diasAtras(10), 'getaddrinfo ENOTFOUND vps')
+  encolar({ operacion: 'crear', pestana: 'AGOSTO', filaId: 'NUEVA0000001', campos: { 'APELLIDO Y NOMBRE': 'Nueva' } })
+  const crear = trabarEnFallido(base, 'NUEVA0000001', diasAtras(60))
+
+  const estado = (id: number) => (base.prepare(`SELECT estado FROM cola_sync WHERE id = ?`).get(id) as { estado: string }).estado
+
+  const primera = resolverFallidasViejas()
+  assert.deepEqual(primera.descartadas.map((d) => d.id), [viejo], 'lo de más de un mes se descarta de una')
+  assert.equal(estado(viejo), 'listo')
+  assert.equal(estado(semana), 'pendiente', 'lo de una semana tiene una última oportunidad')
+  assert.equal(estado(red), 'pendiente', 'lo que falló por la red se reintenta')
+  assert.equal(estado(ayer), 'fallido', 'lo reciente queda a la vista, con su botón')
+  assert.equal(estado(crear), 'fallido', 'una fila nueva nunca se descarta sola')
+
+  // La última oportunidad también falla: en la verificación siguiente se descarta.
+  base.prepare(`UPDATE cola_sync SET estado = 'fallido' WHERE id IN (?, ?)`).run(semana, red)
+  const segunda = resolverFallidasViejas()
+  assert.deepEqual(segunda.descartadas.map((d) => d.id).sort(), [semana, red].sort())
+  assert.equal(estado(ayer), 'fallido')
+  assert.equal(estado(crear), 'fallido')
+  assert.deepEqual([...filasARealinear().keys()].sort(), [gonzalez.filaId, rodriguez.filaId, perez.filaId].sort())
+  cerrarBaseDeDatos()
+})
+
+test('un cambio a una fila que borraron en otra computadora se cierra, no queda en «no se pudo»', async () => {
+  const { hoja, motor } = await escenario()
+  const suarez = fila(CLIENTES.suarez.nombre)
+  editarCelda(suarez.filaId, 'observaciones', 'llega tarde', DANIEL)
+  const columnaId = hoja.columnaIdDe('AGOSTO')
+  hoja.borrarFila('AGOSTO', hoja.filasDe('AGOSTO').findIndex((f) => (f[columnaId] ?? '').trim() === suarez.filaId) + 1)
+
+  await motor.ciclarSubida()
+  assert.equal(cuantasPendientes(), 0)
+  assert.equal(cuantasFallidas(), 0, 'no hay nada que reintentar: no enciende el aviso para siempre')
   cerrarBaseDeDatos()
 })
 

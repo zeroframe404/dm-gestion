@@ -10,6 +10,7 @@ import { ErrorDeNegocio } from '../servicios/errores'
 import {
   achicarProximaTanda,
   anotarErrorSinContar,
+  cerrarSinArreglo,
   anotarEvento,
   biseccionAtascada,
   marcarFallidas,
@@ -113,6 +114,8 @@ function previoParaLaBase(conocido: string, enLaLectura: unknown): string {
  * de verdad. Ahora la que pierde es la celda de acá, y quien escribió se entera en el momento: la
  * entrada se cierra con el motivo, la pestaña se baja enseguida y la pantalla muestra un aviso.
  */
+const FILA_QUE_YA_NO_ESTA = 'La fila ya no está en la base (la borraron desde otra computadora): el cambio se descartó.'
+
 export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, limite = 200): Promise<ResultadoSubida> {
   const entradas = pendientes(limite)
   if (entradas.length === 0) {
@@ -129,7 +132,9 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
       // encoló mientras este mismo ciclo estaba creando pestañas o releyendo la estructura. No es un
       // error: queda esperando y el próximo ciclo (10 segundos) la crea y la sube.
       if (esPestanaDeLaApp(entrada.pestana) || esPestanaDelMes(entrada.pestana)) continue
-      marcarSinArreglo([entrada.id], `La pestaña «${entrada.pestana}» no existe en la base del GENERAL DE CLIENTES.`)
+      // 18.1.14: se cierra y su fila se realinea, en vez de quedar en «no se pudo» para siempre (ver
+      // `cerrarSinArreglo` en cola.ts). La pestaña ya no está en la base: no hay nada que reintentar.
+      cerrarSinArreglo([entrada.id], `La pestaña «${entrada.pestana}» no existe en la base del GENERAL DE CLIENTES: el cambio se descartó.`)
     }
   }
   // El tope provisorio se restablece también acá: si quedó en 1 por un rechazo y la única entrada que
@@ -185,6 +190,8 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
   const claveDeCelda = (titulo: string, id: string, columna: number) => `${titulo}\u0000${id}\u0000${columna}`
   const hechas: number[] = []
   const fallidas: Array<{ id: number; motivo: string }> = []
+  /** Las que no van a poder subir nunca: la fila ya no está en la base (18.1.14, ver `cerrarSinArreglo`). */
+  const sinArreglo: Array<{ id: number; motivo: string }> = []
 
   const bases = basePorFilaId(entradas.map((e) => e.filaId))
   const columnaIdPorPestana = new Map<string, number>()
@@ -272,7 +279,7 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
     if (numeroDeFila === undefined) {
       // La fila ya no está en la hoja: si era un borrado, ya está hecho; si era una edición, se perdió.
       if (entrada.operacion === 'borrar') hechas.push(entrada.id)
-      else fallidas.push({ id: entrada.id, motivo: 'La fila ya no está en la base (la borraron desde otra computadora).' })
+      else sinArreglo.push({ id: entrada.id, motivo: FILA_QUE_YA_NO_ESTA })
       continue
     }
 
@@ -409,7 +416,7 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
     if (entrada.operacion !== 'actualizar' || !perdidas.has(`${entrada.pestana}|${entrada.filaId}`)) return true
     const posicion = hechas.indexOf(entrada.id)
     if (posicion >= 0) hechas.splice(posicion, 1)
-    fallidas.push({ id: entrada.id, motivo: 'La fila ya no está en la base (la borraron desde otra computadora).' })
+    sinArreglo.push({ id: entrada.id, motivo: FILA_QUE_YA_NO_ESTA })
     return false
   })
 
@@ -430,6 +437,7 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
   )
   marcarListas(hechas)
   for (const { id, motivo } of fallidas) marcarSinArreglo([id], motivo)
+  for (const { id, motivo } of sinArreglo) cerrarSinArreglo([id], motivo)
   // Después de `marcarListas`: las entradas pisadas también salen de la cola —no hay nada que
   // reintentar, la base ya decidió— pero conservan el motivo a la vista.
   for (const { pisada } of rechazadas) anotarPisada(pisada)

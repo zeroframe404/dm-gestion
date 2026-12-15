@@ -30,6 +30,15 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.14',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'corregido', texto: 'Sincronización: los cambios que quedaban en «No se pudo» (algunos de agosto) ya no se quedan trabados para siempre. Mientras estaban ahí, esa fila no recibía lo que cargaban las otras computadoras y el aviso «cambios sin subir» no se iba nunca. Ahora, si un cambio lleva días sin poder subir, se descarta solo y la fila queda igual que en el VPS.' },
+      { tipo: 'agregado', texto: 'Sincronización: una vez por día cada computadora se compara entera contra el VPS y corrige sola cualquier fila que haya quedado distinta, así todas las computadoras muestran lo mismo. Queda anotado en «Últimos movimientos».' },
+      { tipo: 'agregado', texto: 'Administración → Sincronización: en la cola de subida ahora se ve el motivo de cada «No se pudo» y hay botones para descartar un cambio o todos los que fallaron.' },
+    ],
+  },
+  {
     version: '18.1.13',
     fecha: '2026-12-09',
     cambios: [

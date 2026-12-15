@@ -19,7 +19,7 @@ import { ejecutarImportacion } from '../importacion/importador'
 import { ahoraIso } from '../importacion/normalizar'
 import { clasificarPestana } from '../importacion/pestanas'
 import { carpetaDatos } from '../rutas'
-import { anotarEvento, reintentarFallidas, usarDespertadorDeLaCola } from '../sincronizacion/cola'
+import { anotarEvento, descartarFallidas, pestanasARealinear, reintentarFallidas, usarDespertadorDeLaCola } from '../sincronizacion/cola'
 import { leerContexto } from '../sincronizacion/hoja'
 import { MotorDeSincronizacion } from '../sincronizacion/motor'
 import { crearPestanaDelMesEstricta, tituloParaPestanaNueva } from '../sincronizacion/pestanasApp'
@@ -211,6 +211,9 @@ export function obtenerMotor(): MotorDeSincronizacion {
       // 12.6: los adjuntos suben al servidor en el mismo ciclo que la cola, después de ella.
       hayArchivosPendientes: hayAdjuntosPendientes,
       subirArchivos: () => subirAdjuntosPendientes(dadorDeTokenDeGoogle()),
+      // 18.1.14: una vez por día cada computadora se compara entera contra el VPS. No en la demo (su
+      // servidor es interno y ya baja todo al abrir) ni contra la hoja de prueba.
+      verificacionDiaria: () => !esDemo() && !fuenteDePrueba,
     })
     // 14.0: el reloj de los diez segundos se fue y lo reemplaza esto. Cada `encolar` —los 57 lugares
     // del programa que anotan un cambio, sin tocar ninguno— despierta al motor, que sube con 100 ms de
@@ -376,6 +379,37 @@ export function volverAIntentar(): number {
   const cuantas = reintentarFallidas()
   if (cuantas > 0) anotarEvento('motor', `${cuantas} cambios vuelven a la cola para reintentar.`)
   return cuantas
+}
+
+/**
+ * El botón «Descartar» de la cola (18.1.14): saca lo que no se pudo subir y deja esas filas como están
+ * en la base del VPS. Sin `ids`, todas las que están en «no se pudo». Ver `descartarFallidas`.
+ *
+ * Las pestañas de esas filas se bajan enseguida, así la pantalla muestra lo de la base sin esperar a la
+ * verificación del día. Si el motor está ocupado, las agarra la verificación (las filas a realinear
+ * hacen que corra aunque ya se haya hecho hoy).
+ */
+export function descartarLosQueFallaron(actor: SesionUsuario, ids?: number[]): number {
+  const descartadas = descartarFallidas({
+    ids,
+    motivo: `Descartado a mano por ${actor.nombre}: la fila quedó como está en la base del VPS.`,
+  })
+  if (descartadas.length === 0) return 0
+  anotarEvento(
+    'motor',
+    `${actor.nombre} descartó ${descartadas.length} cambios que no se pudieron subir; esas filas quedan como están en la base del VPS: ` +
+      descartadas
+        .slice(0, 10)
+        .map((d) => `${d.pestana} (${d.campos.join(', ') || d.operacion}, del ${d.creadoEn.slice(0, 10)})`)
+        .join('; ') +
+      `${descartadas.length > 10 ? '…' : ''}.`,
+    { filas: descartadas.length },
+  )
+  const motor = obtenerMotor()
+  void motor.ciclarBajadaDe(pestanasARealinear()).catch((error: unknown) => {
+    console.error('[sincronizacion] No se pudo bajar lo descartado:', error instanceof Error ? error.message : error)
+  })
+  return descartadas.length
 }
 
 export function respaldos(): RespaldoGuardado[] {
