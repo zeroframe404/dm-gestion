@@ -84,7 +84,7 @@ export interface OpcionesMotor {
    * Corre la importación que incorpora filas nuevas. Con `pestanas` (12.7) se acota a ésas: la bajada
    * dice en cuáles aparecieron; sin lista, importa todo (el botón de Administración).
    */
-  importar: (pestanas?: string[]) => Promise<void>
+  importar: (pestanas?: string[]) => Promise<boolean | void>
   /** Se llama cada vez que cambia el estado, para refrescar el indicador de la barra superior. */
   alCambiarEstado?: (estado: EstadoSincronizacion) => void
   /** Qué pestañas se miran en el ciclo automático; el resto sólo en la bajada completa. */
@@ -544,7 +544,7 @@ export class MotorDeSincronizacion {
   }
 
   /** La importación acotada a las pestañas donde aparecieron filas nuevas, con su propio candado. */
-  private async importarAcotada(pestanas: string[] | undefined, filasNuevas: number): Promise<void> {
+  private async importarAcotada(pestanas: string[] | undefined, filasNuevas: number): Promise<boolean> {
     anotarEvento(
       'bajada',
       `Aparecieron ${filasNuevas} filas nuevas en la base: se importan ${pestanas && pestanas.length > 0 ? `las pestañas ${pestanas.map((p) => `«${p}»`).join(', ')}` : 'todas las pestañas'} para incorporarlas.`,
@@ -553,7 +553,7 @@ export class MotorDeSincronizacion {
     this.importando = true
     this.avisar()
     try {
-      await this.opciones.importar(pestanas)
+      return (await this.opciones.importar(pestanas)) !== false
     } finally {
       this.importando = false
       this.trabajando = true
@@ -598,7 +598,11 @@ export class MotorDeSincronizacion {
         // algo, así que no hay riesgo de estarla disparando todo el tiempo; y sin ella una póliza
         // cargada en una sucursal no aparecería en las otras hasta que alguien reimportara a mano.
         // Corre acotada a las pestañas donde aparecieron filas, con su propio candado.
-        if (resultado.necesitaImportacion) await this.importarAcotada(resultado.pestanasConFilasNuevas, resultado.filasNuevas)
+        if (resultado.necesitaImportacion) {
+          const corrio = await this.importarAcotada(resultado.pestanasConFilasNuevas, resultado.filasNuevas)
+          // Salteada (había otra andando): esas filas siguen sin estar acá, así que no se dan por vistas.
+          if (!corrio) resultado.pestanasIncompletas.push(...resultado.pestanasConFilasNuevas)
+        }
         // La marca de última bajada también se corre acá (13.0.2): esto SÍ es una bajada de la hoja
         // —trae las pestañas que cambiaron, con importación incluida— y es la que trae casi todo. Sin
         // esto el podio de Inicio decía «datos bajados a las 10» a las 12, con las altas de la otra

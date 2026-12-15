@@ -122,21 +122,18 @@ async function aplicarAhora(
     olvidarVersiones()
     pendientesDeBajar.clear()
     for (const titulo of Object.keys(foto.versiones)) pendientesDeBajar.add(titulo)
-  } else if (eraLaPrimera && pendientesDeBajar.size === 0) {
-    // Primera foto después de arrancar: `arrancarSincronizacion` acaba de correr una sincronización
-    // completa, así que lo que hay ya está. Se adopta el mapa sin bajar nada.
-    //
-    // La condición del pendiente no sobra: después de un rebobinado el mapa queda olvidado a
-    // propósito, y si la bajada de esa vez no pudo correr —el motor estaba ocupado— la foto siguiente
-    // vería el mapa vacío y tomaría este atajo, dando por vista una hoja que todavía no bajó. Con
-    // pendientes anotados no hay atajo que valga.
-    adoptarVersiones(foto.versiones, foto.generacion)
-    return []
   } else {
+    // La primera foto entra por acá con el mapa vacío, así que se baja TODO. Darla por vista sin bajar
+    // dejaba viejo lo que cambió con el programa cerrado en las pestañas que el arranque no mira (los
+    // meses anteriores), y todo lo demás si la sincronización del arranque no había podido correr.
     for (const titulo of titulosQueCambiaron(foto.versiones)) pendientesDeBajar.add(titulo)
   }
 
-  return bajarLosPendientes(foto, senal, motor)
+  const bajadas = await bajarLosPendientes(foto, senal, motor)
+  // La puesta al día de la primera foto no cuenta para el techo entre bajadas: si contara, el primer
+  // cambio de otra sucursal después de abrir el programa esperaría tres segundos.
+  if (eraLaPrimera) ultimaBajada = 0
+  return bajadas
 }
 
 /** Los títulos cuya versión no coincide con la que esta computadora tiene por vista. */
@@ -214,8 +211,11 @@ async function bajarLosPendientes(
     return []
   }
 
+  // Lo que quedó a medias no se da por visto: al no coincidir su versión, la foto siguiente lo vuelve a
+  // pedir. Destrabar la cola o reimportar escribe en la base, y eso ya trae una foto.
+  const incompletas = new Set(resultado.pestanasIncompletas)
   for (const titulo of titulos) pendientesDeBajar.delete(titulo)
-  adoptarVersiones(foto.versiones, foto.generacion, titulos)
+  adoptarVersiones(foto.versiones, foto.generacion, titulos.filter((titulo) => !incompletas.has(titulo)))
   return titulos
 }
 

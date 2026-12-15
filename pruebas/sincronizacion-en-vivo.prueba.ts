@@ -111,10 +111,10 @@ function cerrar(pc: Computadora): void {
   delete process.env.DM_GESTION_VPS_TOKEN
 }
 
-/** La primera vuelta adopta el mapa sin bajar nada: al arrancar ya se sincronizó todo. */
+/** La primera vuelta compara todo: lo que cambió con el programa cerrado no lo avisa nadie más. */
 async function ponerseAlDia(simulador: VpsSimulado, pc: Computadora): Promise<void> {
   const bajadas = await unaVuelta(simulador, pc.motor)
-  assert.deepEqual(bajadas, [], 'la primera vuelta no baja nada: adopta el mapa y listo')
+  assert.deepEqual([...bajadas].sort(), Object.keys(simulador.fotoDeLaGrilla().versiones).sort(), 'la primera vuelta baja todas las pestañas')
 }
 
 function cuotaDe(nombre: string): string | undefined {
@@ -132,7 +132,7 @@ test('aviso en vivo: baja sólo la pestaña que cambió, y recién ahí la da po
   const pc = await unaComputadora(simulador)
 
   try {
-    // 1. La primera vuelta adopta el mapa sin bajar nada: al arrancar ya se sincronizó todo.
+    // 1. La primera vuelta baja todas las pestañas y recién entonces adopta el mapa.
     en(pc.db)
     await ponerseAlDia(simulador, pc)
     assert.equal(estadoDeVersiones().generacion, 1)

@@ -30,6 +30,14 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.14',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'corregido', texto: 'Los datos ya no quedan distintos entre computadoras. Pasaba cuando otra sucursal cambiaba un mes anterior con esta computadora apagada, cuando dos personas tocaban la misma fila casi a la vez, o cuando un cambio propio había quedado sin poder subir. Al ingresar, el programa ahora compara todas las planillas con el servidor.' },
+      { tipo: 'corregido', texto: 'La primera vez que se abre esta versión, la computadora revisa su copia completa y trae lo que le haya quedado viejo. Ese primer ingreso puede tardar un poco más.' },
+    ],
+  },
+  {
     version: '18.1.13',
     fecha: '2026-12-09',
     cambios: [
