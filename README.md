@@ -540,6 +540,15 @@ mes que viene contra la base y no contra la memoria local (la segunda PC recibe 
 acaba de cerrar el mes»), y las métricas cuentan pólizas distintas, no renglones. Con eso agosto ya no
 puede tener más bajas que altas por un renglón duplicado, y los números dejan de variar según la PC.
 
+**Deshacer cierre** (super administrador; `deshacerCierreConLaBase`, sincronizacion.ts): vuelve atrás el
+último «Cerrar mes» si en el mes nuevo no hay trabajo encima (pagos, avisos, bajas, cambios o filas
+agregadas: lo mira `estadoDelCierre`, deshacerCierre.ts) y se hace desde la PC donde se cerró (el
+historial local dice cuándo). La base no sabe borrar pestañas: se borran las filas y la pestaña queda
+vacía, y «Cerrar mes» la reutiliza. Como la bajada toma una pestaña que vuelve vacía por un respaldo
+restaurado y no la da por borrada, antes de borrar se publica el ajuste compartido `cierres_deshechos`
+(`sincronizacion/cierresDeshechos.ts`); el motor lo trae antes de cada bajada y recién ahí las otras PC
+sacan el mes. Los adelantos que el cierre había acreditado vuelven a quedar esperando.
+
 ### Rechazos del débito automático (Cartera → Rechazos)
 
 El problema: cuando la compañía rebota un débito, quien se entera **no** es quien atiende al cliente. El

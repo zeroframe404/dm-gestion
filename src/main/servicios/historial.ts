@@ -14,6 +14,7 @@ export type AccionHistorial =
   | 'baja'
   | 'reactivacion'
   | 'cierre_mes'
+  | 'deshacer_cierre'
   | 'compania'
   // Fase 5: clientes, pólizas y renovaciones.
   | 'alta_cliente'

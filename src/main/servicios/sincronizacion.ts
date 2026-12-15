@@ -10,6 +10,7 @@ import type {
   PanelSincronizacion,
   RespaldoGuardado,
   ResumenCierreDeMes,
+  ResumenDeshacerCierre,
   SesionUsuario,
   SituacionDeConexion,
 } from '../../shared/tipos'
@@ -23,6 +24,7 @@ import { anotarEvento, reintentarFallidas, usarDespertadorDeLaCola } from '../si
 import { leerContexto } from '../sincronizacion/hoja'
 import { MotorDeSincronizacion } from '../sincronizacion/motor'
 import { crearPestanaDelMesEstricta, tituloParaPestanaNueva } from '../sincronizacion/pestanasApp'
+import { publicarCierreDeshecho, retirarCierreDeshecho, traerCierresDeshechos, type AlmacenDeAjustes } from '../sincronizacion/cierresDeshechos'
 import {
   hacerRespaldo,
   listarRespaldos,
@@ -32,6 +34,7 @@ import {
 } from '../sincronizacion/respaldo'
 import { FuenteVps } from '../vps/fuenteVps'
 import { cerrarMes, nombreDePestanaMensual, periodoACerrar } from './cartera'
+import { deshacerCierreLocal, estadoDelCierre } from './deshacerCierre'
 import { esAlmacenDeAdjuntos, hayAdjuntosPendientes, subirAdjuntosPendientes, usarAlmacenDeAdjuntos, verificarAdjuntosContraElServidor } from './adjuntos'
 import { esDemo } from '../canal'
 import { credencialesGoogle, credencialesParaDrive, credencialesVps } from './config'
@@ -211,6 +214,12 @@ export function obtenerMotor(): MotorDeSincronizacion {
       // 12.6: los adjuntos suben al servidor en el mismo ciclo que la cola, después de ella.
       hayArchivosPendientes: hayAdjuntosPendientes,
       subirArchivos: () => subirAdjuntosPendientes(dadorDeTokenDeGoogle()),
+      // Un cierre de mes deshecho deja la pestaña vacía: las otras computadoras tienen que saber que fue a
+      // propósito antes de bajarla (ver `cierresDeshechos.ts`).
+      antesDeBajar: async () => {
+        const vps = crearFuenteVps()
+        if (vps) await traerCierresDeshechos(vps)
+      },
     })
     // 14.0: el reloj de los diez segundos se fue y lo reemplaza esto. Cada `encolar` —los 57 lugares
     // del programa que anotan un cambio, sin tocar ninguno— despierta al motor, que sube con 100 ms de
@@ -280,6 +289,8 @@ export interface OpcionesDeCierreConLaBase {
   fuente?: FuenteHoja | null
   /** Cómo sincronizar antes de mirar la base; por defecto el motor del programa. */
   sincronizar?: () => Promise<unknown>
+  /** Dónde se guardan los avisos compartidos (cierres deshechos); por defecto la base del VPS. Las pruebas pasan el suyo. */
+  ajustes?: AlmacenDeAjustes | null
 }
 
 /**
@@ -313,14 +324,82 @@ export async function cerrarMesConLaBase(actor: SesionUsuario, opciones: Opcione
   const { nuevo } = periodoACerrar()
   const contexto = await leerContexto(fuente)
   const abierta = contexto.pestanas.find((p) => p.tipo === 'MENSUAL' && p.periodo === nuevo)
-  if (abierta) {
+  if (abierta && !(await pestanaSinFilas(fuente, abierta.titulo))) {
     throw new ErrorDeNegocio(
       `El mes ${nombreDePeriodo(nuevo)} ya está abierto en la base (la pestaña «${abierta.titulo}»): lo cerró otra computadora. Sincronizá y volvé a mirar la planilla.`,
     )
   }
+  if (abierta) {
+    // La pestaña quedó vacía porque el cierre anterior se deshizo (la base no sabe borrar pestañas): se
+    // vuelve a usar. Acá no hay el candado de «la pestaña ya existe», pero dos computadoras tendrían que
+    // cerrar el mismo mes, recién deshecho, en el mismo instante.
+    anotarEvento('pestana', `Se vuelve a usar la pestaña vacía «${abierta.titulo}» para abrir ${nombreDePeriodo(nuevo)}.`)
+    const resumen = cerrarMes(actor, { pestana: abierta.titulo })
+    const ajustes = opciones.ajustes === undefined ? crearFuenteVps() : opciones.ajustes
+    // Con filas otra vez, el aviso de «quedó vacía a propósito» ya no corresponde.
+    if (ajustes) await retirarCierreDeshecho(ajustes, abierta.titulo, actor.nombre).catch(() => undefined)
+    return resumen
+  }
   const titulo = tituloParaPestanaNueva(contexto, nombreDePestanaMensual(nuevo), nuevo)
   await crearPestanaDelMesEstricta(fuente, contexto, titulo)
   return cerrarMes(actor, { pestana: titulo })
+}
+
+/** true si la pestaña tiene sólo los encabezados: ninguna fila con algo escrito debajo. */
+async function pestanaSinFilas(fuente: FuenteHoja, titulo: string): Promise<boolean> {
+  const [lectura] = await fuente.leerVarias([titulo], 50)
+  const filas = lectura?.valores ?? []
+  return filas.slice(1).every((fila) => fila.every((celda) => String(celda ?? '').trim() === ''))
+}
+
+/**
+ * «Deshacer cierre»: vuelve atrás el último «Cerrar mes» (sólo el super administrador). Con la base como
+ * árbitro, igual que cerrar: sin conexión no se hace, porque lo que se saca tiene que salir también de las
+ * otras computadoras.
+ *
+ * En orden: se comprueba que el mes nuevo no tenga trabajo encima; se sincroniza y se vuelve a comprobar
+ * (la otra computadora pudo haber cargado algo hace un rato); se AVISA en la base que la pestaña va a
+ * quedar vacía a propósito —si no, las otras computadoras la tomarían por un respaldo restaurado y se
+ * quedarían con el mes—; recién entonces se sacan las filas de acá y se encola su borrado en la base.
+ *
+ * La base no sabe borrar pestañas: la del mes queda vacía y «Cerrar mes» la reutiliza.
+ */
+export async function deshacerCierreConLaBase(actor: SesionUsuario, opciones: OpcionesDeCierreConLaBase = {}): Promise<ResumenDeshacerCierre> {
+  if (actor.rol !== 'SUPER_ADMIN') throw new ErrorDeNegocio('Sólo el super administrador puede deshacer el cierre de un mes.')
+  const fuente = opciones.fuente === undefined ? crearFuente() : opciones.fuente
+  const ajustes = opciones.ajustes === undefined ? crearFuenteVps() : opciones.ajustes
+  if (!fuente || !ajustes) {
+    throw new ErrorDeNegocio('Sin conexión con la base de la agencia no se puede deshacer el cierre: el mes tiene que salir también de las otras computadoras. Probá cuando vuelva internet.')
+  }
+  const exigirQueSePueda = (): void => {
+    const estado = estadoDelCierre()
+    if (!estado.puede) throw new ErrorDeNegocio(`No se puede deshacer el cierre de ${estado.periodo ?? 'este mes'}: ${estado.motivos.join(' ')}`)
+  }
+  exigirQueSePueda()
+  try {
+    await (opciones.sincronizar ?? (() => sincronizarAhora(true)))()
+  } catch (error) {
+    const motivo = error instanceof Error ? error.message : String(error)
+    throw new ErrorDeNegocio(`No se pudo sincronizar con la base antes de deshacer el cierre (${motivo}). Necesita conexión: probá de nuevo en un rato.`)
+  }
+  exigirQueSePueda()
+
+  const { periodo, pestana } = (() => {
+    const estado = estadoDelCierre()
+    const fila = db().prepare('SELECT pestana FROM cuotas_mes WHERE periodo = ? LIMIT 1').get(estado.periodo) as { pestana: string } | undefined
+    return { periodo: estado.periodo!, pestana: fila?.pestana ?? '' }
+  })()
+  try {
+    await publicarCierreDeshecho(ajustes, { periodo, pestana, en: ahoraIso(), por: actor.nombre })
+  } catch (error) {
+    const motivo = error instanceof Error ? error.message : String(error)
+    throw new ErrorDeNegocio(`No se pudo avisar a la base que se deshace el cierre (${motivo}). No se tocó nada: probá de nuevo en un rato.`)
+  }
+  const resultado = deshacerCierreLocal(actor)
+  anotarEvento('pestana', `Se deshizo el cierre de ${nombreDePeriodo(periodo)}: se sacaron ${resultado.filas} filas de «${resultado.pestana}» y la pestaña queda vacía en la base.`)
+  // Que el borrado de las filas llegue ya a la base; si no hay conexión sube solo con la cola.
+  await (opciones.sincronizar ?? (() => sincronizarAhora()))().catch(() => undefined)
+  return { periodo: estadoDelCierre().periodo ?? periodo, filasSacadas: resultado.filas }
 }
 
 export function panelDeSincronizacion(): PanelSincronizacion {

@@ -386,9 +386,11 @@ import { crearRespaldoEnElVps, listarRespaldosDelVps, restaurarRespaldoDelVps } 
 import { guardarPlantillaDeAviso, plantillaDeAviso } from './servicios/plantillas'
 import { historialDeFila } from './servicios/historial'
 import { deshacerEntradaDeHistorial } from './servicios/deshacer'
+import { estadoDelCierre } from './servicios/deshacerCierre'
 import {
   arrancarSincronizacion,
   cerrarMesConLaBase,
+  deshacerCierreConLaBase,
   detenerSincronizacion,
   estadoDeSincronizacion,
   panelDeSincronizacion,
@@ -887,6 +889,17 @@ export function registrarIpc(): void {
     // pestaña ANTES de copiar las filas, así dos computadoras no pueden cerrar el mismo mes. Sin
     // conexión no se cierra, y el mensaje lo dice (ver `cerrarMesConLaBase`).
     return exito(await cerrarMesConLaBase(actor))
+  })
+  manejar('cartera:estadoDelCierre', () => {
+    exigirVista('cartera')
+    exigirRol('SUPER_ADMIN')
+    return exito(estadoDelCierre())
+  })
+  manejar('cartera:deshacerCierre', async () => {
+    exigirEdicion('cartera')
+    const actor = exigirRol('SUPER_ADMIN')
+    // Igual que cerrar: la base es el árbitro, así que sin conexión no se deshace (ver `deshacerCierreConLaBase`).
+    return exito(await deshacerCierreConLaBase(actor))
   })
   manejar('cartera:historialDeFila', (filaId) => {
     exigirVista('cartera')

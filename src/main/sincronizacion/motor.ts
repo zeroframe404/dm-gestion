@@ -112,6 +112,12 @@ export interface OpcionesMotor {
    */
   subirArchivos?: () => Promise<{ subidos: number; fallidos: number }>
   hayArchivosPendientes?: () => boolean
+  /**
+   * Se corre antes de cada bajada: trae lo que las otras computadoras dejaron avisado fuera de las
+   * pestañas (hoy, los cierres de mes que se deshicieron: ver `cierresDeshechos.ts`). Si falla, la
+   * bajada sigue igual con lo que ya sabía.
+   */
+  antesDeBajar?: () => Promise<void>
 }
 
 /**
@@ -588,6 +594,11 @@ export class MotorDeSincronizacion {
           : (this.opciones.pestanasDelCiclo ?? pestanasDeTodosLosDias)(contexto)
       // Las pestañas que nombró el canal ya no están en la base: no hay nada que bajar ni que anotar.
       if (acotada && titulos.length === 0) return null
+      try {
+        await this.opciones.antesDeBajar?.()
+      } catch (error) {
+        console.error('[sincronizacion] No se pudo traer el aviso de cierres deshechos:', error)
+      }
       const resultado = await bajarCambios(fuente, contexto, titulos, bloqueadas)
       this.sinConexion = false
       this.ultimoError = null

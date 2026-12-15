@@ -24,6 +24,7 @@ import {
 } from '../importacion/normalizar'
 import { db, type BaseDeDatos } from '../db/base'
 import { anotarEvento } from './cola'
+import { esCierreDeshecho } from './cierresDeshechos'
 import { repiteEncabezados } from '../importacion/encabezados'
 import { esPestanaDeAnexos, guardarAnexoDeLaHoja } from './anexos'
 import { refrescarLayoutSiCambio } from './columnas'
@@ -569,7 +570,8 @@ function aplicarPestana(
     // corre después y sobre lo que la bajada ya dejó marcado.
     const presentes = [...conocidas.values()].filter((c) => c.en_la_hoja === 1).length
     const { pestanasVaciasAvisadas } = memoria()
-    if (vistas.size === 0 && presentes > 1) {
+    // Salvo que sea un cierre de mes que el super administrador deshizo a propósito (ver `cierresDeshechos.ts`).
+    if (vistas.size === 0 && presentes > 1 && !esCierreDeshecho(pestana.titulo)) {
       // El aviso viaja SIEMPRE en el resultado; en la bitácora se repite cada tanto, no una sola vez.
       if (!resultado.pestanasVaciasIgnoradas.includes(pestana.titulo)) resultado.pestanasVaciasIgnoradas.push(pestana.titulo)
       const ultimoAviso = pestanasVaciasAvisadas.get(pestana.titulo) ?? 0
