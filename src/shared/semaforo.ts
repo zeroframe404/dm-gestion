@@ -269,6 +269,17 @@ export function periodoDeHoy(fecha = new Date()): string {
   return hoyLocal(fecha).slice(0, 7)
 }
 
+/** Primer mes desde el que se marca y se lista a los deudores: nada anterior cuenta. */
+export const PRIMER_MES_DE_DEUDORES = '2026-11'
+
+/** Las cuotas adeudadas que cuentan para «deudor» (período >= desde). Es deudor si queda alguna. */
+export function cuotasDeDeudor<T extends { periodo: string }>(
+  deuda: ReadonlyArray<T>,
+  desde = PRIMER_MES_DE_DEUDORES,
+): T[] {
+  return deuda.filter((c) => c.periodo >= desde)
+}
+
 /** Período siguiente a uno dado ('2026-08' → '2026-09'). */
 export function periodoSiguiente(periodo: string): string {
   const anio = Number(periodo.slice(0, 4))
