@@ -30,13 +30,29 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
-    version: '18.1.14',
-    fecha: '2026-12-15',
+    version: '18.1.16',
+    fecha: '2026-12-16',
     cambios: [
-      { tipo: 'agregado', texto: 'Cartera → Planilla del mes: si el mes se cerró por error, el super administrador tiene el botón «Deshacer cierre». Saca el mes que se acababa de abrir y la planilla vuelve al mes anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada (pagos, avisos, bajas o cambios): si ya hay algo, el programa lo dice y no deja, para no perder trabajo. Se hace desde la computadora donde se cerró, con conexión, y después el mes se vuelve a abrir solo.' },
       { tipo: 'modificado', texto: 'Cartera → Planilla del mes: el mes nuevo se abre solo cuando entra un administrador, ya no hace falta apretar «Cerrar mes» (el botón se sacó). Un mes nunca se abre antes de tiempo: recién se arma cuando llega su día.' },
       { tipo: 'agregado', texto: 'Cartera → Planilla del mes: al abrirse un mes, el administrador ve la lista de quienes dejaron impaga una cuota de meses anteriores (desde noviembre de 2026), un renglón por póliza, con el botón «Dar de baja» en cada uno y, abajo, «Decidir después» para dejarlo para más tarde. Mientras no pagan ni se les da de baja, esas pólizas llevan la etiqueta «DEUDOR» en la planilla. El programa nunca da de baja a nadie por su cuenta.' },
       { tipo: 'modificado', texto: 'Cartera: mientras un administrador no abra el mes de hoy, los empleados no pueden cargar nada y ven el aviso «Todavía no se abrió el mes». Apenas el administrador ingresa, el mes se abre solo y pueden trabajar sin reiniciar.' },
+      { tipo: 'modificado', texto: 'Cartera → Planilla del mes: después de «Deshacer cierre» el mes se vuelve a abrir solo cuando entra un administrador, ya no hace falta cerrarlo de nuevo a mano.' },
+    ],
+  },
+  {
+    version: '18.1.15',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'corregido', texto: 'Clientes: un cliente que pagó el mes actual pero debe un mes anterior ya no figura «Al día». Ahora dice «Con deuda», igual que la planilla del mes, que lo muestra como «Debe desde …». Antes Clientes miraba sólo el mes abierto y las dos pantallas se contradecían.' },
+    ],
+  },
+  {
+    version: '18.1.14',
+    fecha: '2026-12-15',
+    cambios: [
+      { tipo: 'corregido', texto: 'Los datos ya no quedan distintos entre computadoras. Pasaba cuando otra sucursal cambiaba un mes anterior con esta computadora apagada, cuando dos personas tocaban la misma fila casi a la vez, o cuando un cambio propio había quedado sin poder subir. Al ingresar, el programa ahora compara todas las planillas con el servidor.' },
+      { tipo: 'corregido', texto: 'La primera vez que se abre esta versión, la computadora revisa su copia completa y trae lo que le haya quedado viejo. Ese primer ingreso puede tardar un poco más.' },
+      { tipo: 'agregado', texto: 'Cartera → Planilla del mes: si el mes se cerró por error, el super administrador tiene el botón «Deshacer cierre». Saca el mes que se acababa de abrir y la planilla vuelve al mes anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada (pagos, avisos, bajas o cambios): si ya hay algo, el programa lo dice y no deja, para no perder trabajo. Se hace desde la computadora donde se cerró, con conexión, y después el mes se puede volver a cerrar.' },
     ],
   },
   {

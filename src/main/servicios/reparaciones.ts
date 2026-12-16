@@ -399,9 +399,25 @@ export function repararCuotasBajadasAMedias(): number {
   return tocadas
 }
 
+/** La marca que dice que `olvidarHuellasDudosas` ya corrió en esta base. */
+const MARCA_HUELLAS = 'reparacion:huellas-dadas-por-vistas'
+
+/**
+ * Hasta la 18.1.13 una fila podía quedar con la huella de la base sin tener sus datos aplicados, y la
+ * bajada no la volvía a mirar nunca. Se olvidan todas las huellas UNA vez: la primera bajada compara
+ * campo por campo y trae sólo lo que de verdad difiere. No toca ningún dato ni escribe en la base.
+ */
+export function olvidarHuellasDudosas(): number {
+  if (leerMarca(MARCA_HUELLAS)) return 0
+  const { changes } = db().prepare('UPDATE filas_crudas SET huella = NULL WHERE huella IS NOT NULL').run()
+  guardarMarca(MARCA_HUELLAS, ahoraIso())
+  return changes
+}
+
 /** Lo que se repara cada vez que arranca la sincronización. */
 export function repararAlArrancar(): void {
   repararColaContraPestanaInexistente()
+  olvidarHuellasDudosas()
   try {
     repararCuotasBajadasAMedias()
   } catch (error) {

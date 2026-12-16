@@ -223,7 +223,8 @@ export async function subirTanda(fuente: FuenteHoja, contexto: ContextoHoja, lim
     if (entrada.operacion === 'crear' && filas.has(entrada.filaId)) {
       entrada.operacion = 'actualizar'
       entrada.campos = Object.fromEntries(Object.entries(entrada.campos).filter(([, valor]) => limpiar(valor ?? '') !== ''))
-      registrarFilaSubida(entrada.filaId, entrada.pestana, filas.get(entrada.filaId)!, valores[filas.get(entrada.filaId)! - 1] ?? [], columnaId, pestana)
+      // Sin huella: lo que la base ya tenía de esa fila todavía no se aplicó acá, y la bajada lo tiene que traer.
+      olvidarHuella(entrada.filaId, entrada.pestana, filas.get(entrada.filaId)!)
       if (Object.keys(entrada.campos).length === 0) {
         // No había nada con valor para escribir: la fila ya está, y con eso alcanza.
         hechas.push(entrada.id)
@@ -513,6 +514,13 @@ function registrarFilaSubida(filaId: string, pestana: string, numeroFila: number
     .run(pestana, numeroFila, huellaDeFila(celdas, columnaId), ahoraIso(), encabezados.length > 0 ? 1 : 0, JSON.stringify(datos), filaId)
 }
 
+/** La fila está en la base pero no se sabe si es igual a la de acá: la próxima bajada la compara entera. */
+function olvidarHuella(filaId: string, pestana: string, numeroFila: number): void {
+  db()
+    .prepare(`UPDATE filas_crudas SET pestana = ?, numero_fila = ?, huella = NULL, en_la_hoja = 1, actualizado_en = ? WHERE fila_id = ?`)
+    .run(pestana, numeroFila, ahoraIso(), filaId)
+}
+
 /** La fila ya estaba en la pestaña con ese _ID: se anota que está, sin inventarle un renglón. */
 function registrarFilaYaEnLaHoja(filaId: string, pestana: string): void {
   db().prepare(`UPDATE filas_crudas SET pestana = ?, en_la_hoja = 1, actualizado_en = ? WHERE fila_id = ?`).run(pestana, ahoraIso(), filaId)
@@ -562,7 +570,14 @@ function actualizarBaseLocal(
         const encabezado = encabezados[celda.columna]
         if (encabezado) datos[encabezado] = celda.valor
       }
-      actualizar.run(JSON.stringify(datos), huellaDeFila(celdasDeLaFila, columnaId), numeroDeFila, ahora, entrada.filaId)
+      // La huella dice «esta fila ya está aplicada acá». Si la base tenía en OTRA columna algo que esta
+      // computadora no bajó todavía (otro mostrador tocó la misma fila recién), anotarla sería darlo por
+      // visto sin tenerlo y la bajada no lo traería nunca más. Queda sin huella y la bajada la compara.
+      const alDia = [...(pestana.layout?.mapeo.porCampo.values() ?? [])].every((columna) => {
+        const encabezado = encabezados[columna]
+        return !encabezado || limpiar(celdasDeLaFila[columna]) === limpiar(datos[encabezado] ?? '')
+      })
+      actualizar.run(JSON.stringify(datos), alDia ? huellaDeFila(celdasDeLaFila, columnaId) : null, numeroDeFila, ahora, entrada.filaId)
     }
   })()
 }

@@ -58,6 +58,7 @@ import {
 import { encolar } from '../sincronizacion/cola'
 import { PESTANAS_DE_LA_APP } from '../sincronizacion/pestanasApp'
 import { avisarTareaCompletada } from './avisos'
+import { deudasAnteriores } from './cartera'
 import { ErrorDeNegocio } from './errores'
 import { registrarFilaDeLaApp } from './filas'
 import { registrarCambio } from './historial'
@@ -196,7 +197,10 @@ function agregados(clienteId?: number): Agregados {
 }
 
 /**
- * Quién debe hoy: tiene al menos una cuota del mes abierto que no está paga y que no se cobra sola.
+ * Quién debe hoy: tiene al menos una cuota del mes abierto que no está paga y que no se cobra sola,
+ * o arrastra una cuota de un mes ANTERIOR vencida e impaga. Lo segundo es lo mismo que la planilla
+ * del mes llama «Debe desde …» (`deudasAnteriores`, la regla de la Mora): sin eso, un cliente que
+ * pagó diciembre pero debe febrero figuraba «Al día» acá y «Debe desde feb» en la planilla.
  *
  * «Se cobra sola» lo decide esDebitoAutomatico(), que es JavaScript y vive en shared/semaforo.ts
  * (la lista de formas de pago tiene que ser una sola para toda la aplicación). Por eso las cuotas del
@@ -244,6 +248,17 @@ function clientesConDeuda(clienteId: number | null): Set<number> {
     if (cuota.poliza_id !== null && conPagoRegistrado.has(cuota.poliza_id)) continue
     if (esDebitoAutomatico(cuota.forma_pago)) continue
     conDeuda.add(cuota.cliente_id)
+  }
+
+  // Lo que quedó sin pagar de los meses anteriores, con la misma regla que el «Debe desde …».
+  const deudas = deudasAnteriores(periodo, null)
+  if (deudas.size > 0) {
+    const polizas = base
+      .prepare(`SELECT id, cliente_id FROM polizas WHERE (@cliente IS NULL OR cliente_id = @cliente)`)
+      .all({ cliente: clienteId }) as Array<{ id: number; cliente_id: number }>
+    for (const poliza of polizas) {
+      if (deudas.has(poliza.id)) conDeuda.add(poliza.cliente_id)
+    }
   }
   return conDeuda
 }
