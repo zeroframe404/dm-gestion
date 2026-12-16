@@ -36,7 +36,7 @@ export const AYUDA_CARTERA: Record<string, ContenidoDeAyuda> = {
         titulo: 'Pago adelantado: dos cuotas el mismo mes',
         parrafos: [
           'Cuando alguien viene a pagar la cuota de este mes y también la del mes que viene, en «Registrar pago» se elige «La de este mes y la del mes que viene» (o «Sólo la del mes que viene», si la de este mes ya estaba paga). El importe de la cuota adelantada viene cargado con la cuota de la fila y se puede cambiar. La plata entra hoy en la caja del día; en Imputados, ese pago se rinde en el mes que paga, no en el que se cobró.',
-          'De la cuota adelantada se elige qué hacer cuando se arme el mes siguiente con «Cerrar mes»: «Acreditarla al mes siguiente» hace que la fila nueva nazca paga, con la fecha del cobro en CUANDO PAGO; «Dejarla pendiente para imputar» hace que la fila nazca sin pagar y en violeta («Adelanto sin imputar»), para imputarla a mano cuando se controle el general del mes. El contador «Adelantos sin imputar» junta esas filas, y el botón del calendario de cada una las deja pagas.',
+          'De la cuota adelantada se elige qué hacer cuando se abra el mes siguiente (se abre solo): «Acreditarla al mes siguiente» hace que la fila nueva nazca paga, con la fecha del cobro en CUANDO PAGO; «Dejarla pendiente para imputar» hace que la fila nazca sin pagar y en violeta («Adelanto sin imputar»), para imputarla a mano cuando se controle el general del mes. El contador «Adelantos sin imputar» junta esas filas, y el botón del calendario de cada una las deja pagas.',
           'Adelantar dos veces la misma cuota corrige el adelanto, no lo duplica: es el mismo pago.',
         ],
       },
@@ -90,8 +90,9 @@ export const AYUDA_CARTERA: Record<string, ContenidoDeAyuda> = {
       {
         titulo: 'Cerrar el mes',
         parrafos: [
-          'El botón «Cerrar mes» (visible para todos menos el rol Usuario) abre el mes siguiente con las pólizas que correspondan, y deja el mes actual como archivo de sólo lectura. Es una acción de fin de mes, no algo que se toque todos los días.',
-          'Si se cerró por error, el super administrador tiene el botón «Deshacer cierre» (arriba de «Cerrar mes», mirando el mes abierto). Saca el mes que se acababa de abrir y la planilla vuelve al anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada: si ya hay pagos, avisos, bajas o cambios, el programa lo dice y no deja, porque se perderían. Necesita conexión y se hace desde la computadora donde se cerró. Después el mes se puede volver a cerrar.',
+          'El mes nuevo se abre solo, sin botón: cuando entra un administrador y ya llegó el mes, el programa arma la planilla con las pólizas que correspondan y deja el mes anterior como archivo de sólo lectura. Los empleados no pueden trabajar hasta que un administrador abra el mes (ven el aviso «Todavía no se abrió el mes»); apenas lo hace, siguen sin reiniciar. Nunca se abre un mes antes de tiempo.',
+          'Al abrirse el mes, el administrador ve el cartel «Deudores del mes» con quienes dejaron impaga una cuota de meses anteriores (desde noviembre de 2026), una póliza por renglón, con el botón «Dar de baja» en cada uno y, abajo, «Decidir después» para dejarlo para más tarde. Mientras no paguen ni se den de baja, la póliza lleva la etiqueta «DEUDOR» en la planilla. El programa nunca da de baja a nadie solo.',
+          'Si se cerró por error, el super administrador tiene el botón «Deshacer cierre» (mirando el mes abierto). Saca el mes que se acababa de abrir y la planilla vuelve al anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada: si ya hay pagos, avisos, bajas o cambios, el programa lo dice y no deja, porque se perderían. Necesita conexión y se hace desde la computadora donde se cerró. Después el mes se vuelve a abrir solo.',
         ],
       },
     ],

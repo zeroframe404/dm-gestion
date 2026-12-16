@@ -5,9 +5,11 @@ import test from 'node:test'
 import { abrirBaseDeDatos, cerrarBaseDeDatos, type BaseDeDatos } from '../src/main/db/base'
 import {
   bajasDelMes,
+  editarBaja,
   cerrarMes,
   darDeBaja,
   deshacerBaja,
+  deudoresDelMes,
   editarCelda,
   marcarAvisado,
   planillaDelMes,
@@ -24,6 +26,7 @@ import {
   marcarRechazosVistos,
   resolverRechazoDesdeLaCampana,
 } from '../src/main/servicios/rechazos'
+import { anularPago as anularPagoDeCaja, avisarMora } from '../src/main/servicios/cobranzas'
 import { listarClientes } from '../src/main/servicios/clientes'
 import { editarCompania, listarCompanias } from '../src/main/servicios/companias'
 import { listarRiesgos } from '../src/main/servicios/riesgos'
@@ -69,6 +72,11 @@ function insertarUsuario(db: BaseDeDatos, actor: SesionUsuario): void {
   ).run(actor.id, actor.nombre, actor.usuario, actor.rol, actor.sucursal.id)
 }
 
+/** Abre, con un administrador, todos los meses que faltan hasta el de hoy (el reloj de la prueba es el real). */
+function abrirMesesHastaHoy(): void {
+  while (planillaDelMes(null).periodo < periodoDeHoy()) cerrarMes(DANIEL)
+}
+
 function buscar(filas: FilaCartera[], nombre: string): FilaCartera {
   const fila = filas.find((f) => f.nombre === nombre)
   if (!fila) throw new Error(`No está «${nombre}» en la planilla`)
@@ -102,6 +110,7 @@ test('la planilla abre en el mes más nuevo con todas sus filas', async () => {
 test('los meses anteriores se ven completos; un empleado sólo puede cobrar y dar de baja, un administrador además corrige', async () => {
   const db = await carteraDePrueba()
   insertarUsuario(db, MARIA)
+  abrirMesesHastaHoy()
   const enero = planillaDelMes('2026-01')
   assert.equal(enero.periodo, '2026-01')
   assert.equal(enero.soloLectura, true)
@@ -471,6 +480,55 @@ test('los meses van encadenados: la fila del mes nuevo trae lo que la póliza de
   assert.equal(enClientes(CLIENTES.suarez.nombre)?.conDeuda, true)
 })
 
+test('deudoresDelMes lista a los que dejaron impago el mes anterior', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  const septiembre = planillaDelMes('2026-09')
+  const lista = deudoresDelMes('2026-09', { hoy: '2026-09-20', desde: '2026-08' })
+  assert.equal(lista.periodo, '2026-09')
+  const suarez = lista.deudores.find((d) => d.nombre === CLIENTES.suarez.nombre)
+  const rodriguez = lista.deudores.find((d) => d.nombre === CLIENTES.rodriguez.nombre)
+  assert.ok(suarez && rodriguez)
+  assert.deepEqual(suarez.cuotas.map((c) => c.periodo), ['2026-08'])
+  assert.deepEqual(rodriguez.cuotas.map((c) => c.periodo), ['2026-08'])
+  assert.equal(suarez.filaId, buscar(septiembre.filas, CLIENTES.suarez.nombre).filaId)
+  assert.ok(!lista.deudores.some((d) => d.nombre === CLIENTES.martinez.nombre), 'el débito automático no es deudor')
+  assert.ok(!lista.deudores.some((d) => d.nombre === CLIENTES.gonzalez.nombre), 'el que pagó no es deudor')
+})
+
+test('deudoresDelMes: una persona con dos pólizas impagas sale dos veces, un renglón por póliza', async () => {
+  const db = await carteraDePrueba()
+  // Pérez tiene dos pólizas (auto y moto), en débito automático en la hoja: se pasan a efectivo y se
+  // dejan las dos impagas en agosto.
+  const polizas = [CLIENTES.perezAuto.poliza, CLIENTES.perezMoto.poliza]
+  const marcas = polizas.map(() => '?').join(', ')
+  db.prepare(`DELETE FROM pagos WHERE cuota_fila_id IN (SELECT fila_id FROM cuotas_mes WHERE periodo = '2026-08' AND numero_poliza IN (${marcas}))`).run(...polizas)
+  db.prepare(`DELETE FROM pagos WHERE periodo = '2026-08' AND poliza_id IN (SELECT poliza_id FROM cuotas_mes WHERE numero_poliza IN (${marcas}))`).run(...polizas)
+  db.prepare(`UPDATE cuotas_mes SET pago = NULL, pago_fecha = NULL, forma_pago = 'EFECTIVO' WHERE periodo = '2026-08' AND numero_poliza IN (${marcas})`).run(...polizas)
+  cerrarMes(DANIEL)
+  const perez = deudoresDelMes('2026-09', { hoy: '2026-09-20', desde: '2026-08' }).deudores.filter((d) => d.nombre === CLIENTES.perezAuto.nombre)
+  assert.equal(perez.length, 2, 'un renglón por póliza')
+  assert.deepEqual(perez.map((d) => d.numeroPoliza).sort(), [...polizas].sort())
+  assert.notEqual(perez[0]!.filaId, perez[1]!.filaId)
+  assert.notEqual(perez[0]!.polizaId, perez[1]!.polizaId)
+})
+
+test('deudoresDelMes: con el límite de noviembre 2026 no aparece lo viejo', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  assert.deepEqual(deudoresDelMes('2026-09', { hoy: '2026-09-20' }).deudores, [])
+})
+
+test('deudoresDelMes: un deudor dado de baja sale de la lista', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  const opciones = { hoy: '2026-09-20', desde: '2026-08' }
+  const suarez = deudoresDelMes('2026-09', opciones).deudores.find((d) => d.nombre === CLIENTES.suarez.nombre)
+  assert.ok(suarez)
+  darDeBaja(suarez.filaId, { motivo: 'OTRO', nota: '' }, DANIEL)
+  assert.ok(!deudoresDelMes('2026-09', opciones).deudores.some((d) => d.nombre === CLIENTES.suarez.nombre))
+})
+
 test('un mes cerrado sigue siendo de lectura y escritura para un administrador, y de sólo lectura para un empleado', async () => {
   const db = await carteraDePrueba()
   insertarUsuario(db, ANA)
@@ -478,6 +536,7 @@ test('un mes cerrado sigue siendo de lectura y escritura para un administrador, 
   const agosto = planillaDelMes(null)
   const gonzalez = buscar(agosto.filas, CLIENTES.gonzalez.nombre)
   cerrarMes(DANIEL)
+  abrirMesesHastaHoy()
 
   // Para el SUPER_ADMIN y el ADMIN, agosto ya cerrado se ve como lectura y escritura.
   assert.equal(planillaDelMes('2026-08', DANIEL).soloLectura, false)
@@ -490,6 +549,45 @@ test('un mes cerrado sigue siendo de lectura y escritura para un administrador, 
   assert.equal(planillaDelMes('2026-08', MARIA).soloLectura, true)
   assert.doesNotThrow(() => registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA))
   assert.throws(() => editarCelda(gonzalez.filaId, 'observaciones', 'no debería poder', MARIA), /mes anterior/)
+  cerrarBaseDeDatos()
+})
+
+test('un empleado espera al administrador: sin el mes de hoy abierto no puede trabajar', async () => {
+  const db = await carteraDePrueba()
+  insertarUsuario(db, MARIA)
+  const gonzalez = buscar(planillaDelMes(null).filas, CLIENTES.gonzalez.nombre)
+
+  // Último mes: agosto 2026, anterior a hoy.
+  assert.equal(planillaDelMes(null, MARIA).esperandoApertura, true)
+  assert.equal(planillaDelMes(null, DANIEL).esperandoApertura, false)
+  assert.equal(planillaDelMes(null, ANA).esperandoApertura, false)
+  assert.throws(() => registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA), /todavía no se abrió/)
+  assert.throws(() => editarCelda(gonzalez.filaId, 'observaciones', 'x', MARIA), /todavía no se abrió/)
+  assert.throws(() => darDeBaja(gonzalez.filaId, { motivo: 'VENDIO', nota: '' }, MARIA), /todavía no se abrió/)
+  // El administrador sí puede trabajar mientras tanto.
+  assert.doesNotThrow(() => editarCelda(gonzalez.filaId, 'observaciones', 'ok', DANIEL))
+
+  // Tampoco por las demás vías: bajas, aviso de mora y anular cobros. Los administradores siguen pudiendo.
+  insertarUsuario(db, ANA)
+  const lopez = buscar(planillaDelMes(null).filas, CLIENTES.suarez.nombre)
+  darDeBaja(lopez.filaId, { motivo: 'VENDIO', nota: '' }, DANIEL)
+  const bajaId = (db.prepare('SELECT id FROM bajas ORDER BY id DESC LIMIT 1').get() as { id: number }).id
+  assert.throws(() => editarBaja(bajaId, { motivo: 'OTRO', nota: '' }, MARIA), /todavía no se abrió/)
+  assert.throws(() => deshacerBaja(bajaId, MARIA), /todavía no se abrió/)
+  assert.throws(() => reactivarBaja(bajaId, MARIA), /todavía no se abrió/)
+  assert.throws(() => avisarMora(gonzalez.filaId, MARIA), /todavía no se abrió/)
+  registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
+  const pagoId = (db.prepare('SELECT id FROM pagos ORDER BY id DESC LIMIT 1').get() as { id: number }).id
+  assert.throws(() => anularPagoDeCaja(pagoId, 'x', MARIA), /todavía no se abrió/)
+  assert.doesNotThrow(() => editarBaja(bajaId, { motivo: 'OTRO', nota: '' }, ANA))
+  assert.doesNotThrow(() => anularPagoDeCaja(pagoId, 'se cargó por error', ANA))
+
+  abrirMesesHastaHoy()
+  const hoy = planillaDelMes(null, MARIA)
+  assert.equal(hoy.periodo, periodoDeHoy())
+  assert.equal(hoy.esperandoApertura, false)
+  const deHoy = buscar(hoy.filas, CLIENTES.gonzalez.nombre)
+  assert.doesNotThrow(() => registrarPago(deHoy.filaId, { fecha: `${periodoDeHoy()}-09`, importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA))
   cerrarBaseDeDatos()
 })
 

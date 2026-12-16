@@ -6,6 +6,7 @@ import { BannerDemo } from './componentes/BannerDemo'
 import { BannerSinConexion } from './componentes/BannerSinConexion'
 import { AvisoDeLicencia } from './componentes/AvisoDeLicencia'
 import { CartelActualizacionDisponible } from './componentes/CartelActualizacionDisponible'
+import { AperturaAutomaticaDeMes } from './componentes/AperturaAutomaticaDeMes'
 import { CartelCambiosRecientes } from './componentes/CartelCambiosRecientes'
 import { AvisoDeTareaHecha } from './componentes/AvisoDeTareaHecha'
 import { AvisoDeZumbido } from './componentes/AvisoDeZumbido'
@@ -371,6 +372,8 @@ function Marco({
       <AsistenteIA />
       {/* Después de actualizar: qué cambió desde la última versión que vio esta persona. */}
       <CartelCambiosRecientes />
+      {/* El mes nuevo lo abre solo el administrador al ingresar (y cada 30 minutos); no tiene pantalla. */}
+      <AperturaAutomaticaDeMes />
     </div>
   )
 }

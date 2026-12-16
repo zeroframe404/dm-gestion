@@ -923,6 +923,8 @@ export interface CatalogosCartera {
 export interface PlanillaDelMes {
   periodo: string
   soloLectura: boolean
+  /** Sólo un EMPLEADO: el mes de hoy todavía no lo abrió un administrador, así que no puede trabajar. */
+  esperandoApertura: boolean
   filas: FilaCartera[]
   catalogos: CatalogosCartera
   /** Días de cobertura financiera por compañía normalizada, para calcular el semáforo. */
@@ -1018,6 +1020,28 @@ export interface CuotaAdeudada {
   cuotaMonto: number | null
   /** La agencia ya se la pagó a la compañía; falta que el cliente la pague. */
   imputada: boolean
+}
+
+/** Una póliza con cuotas de deudor en el mes abierto (ver `deudoresDelMes`). Una fila por póliza. */
+export interface DeudorDelMes {
+  /** La fila del mes abierto: es la que recibe «Dar de baja». */
+  filaId: string
+  polizaId: number
+  nombre: string | null
+  documento: string | null
+  compania: string | null
+  numeroPoliza: string | null
+  patente: string | null
+  sucursal: string | null
+  /** Las cuotas que debe desde `PRIMER_MES_DE_DEUDORES`, de la más vieja a la más nueva. */
+  cuotas: CuotaAdeudada[]
+  /** Suma de los montos de las cuotas; `null` si alguna no tiene monto. */
+  total: number | null
+}
+
+export interface ListaDeDeudoresDelMes {
+  periodo: string
+  deudores: DeudorDelMes[]
 }
 
 /** Un pago adelantado que espera a una fila de la planilla (ver `FilaCartera.pagoAdelantado`). */

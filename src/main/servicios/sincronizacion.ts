@@ -2,7 +2,7 @@
 // cambia el estado y expone lo que muestra Administración → Sincronización.
 import { app } from 'electron'
 import path from 'node:path'
-import { nombreDePeriodo } from '../../shared/semaforo'
+import { nombreDePeriodo, periodoDeHoy } from '../../shared/semaforo'
 import type {
   EntradaDeCola,
   EstadoSincronizacion,
@@ -33,7 +33,7 @@ import {
   type ServicioDeRespaldo,
 } from '../sincronizacion/respaldo'
 import { FuenteVps } from '../vps/fuenteVps'
-import { cerrarMes, nombreDePestanaMensual, periodoACerrar } from './cartera'
+import { cerrarMes, nombreDePestanaMensual, periodoACerrar, periodosDisponibles } from './cartera'
 import { deshacerCierreLocal, estadoDelCierre } from './deshacerCierre'
 import { esAlmacenDeAdjuntos, hayAdjuntosPendientes, subirAdjuntosPendientes, usarAlmacenDeAdjuntos, verificarAdjuntosContraElServidor } from './adjuntos'
 import { esDemo } from '../canal'
@@ -292,7 +292,16 @@ export interface OpcionesDeCierreConLaBase {
   sincronizar?: () => Promise<unknown>
   /** Dónde se guardan los avisos compartidos (cierres deshechos); por defecto la base del VPS. Las pruebas pasan el suyo. */
   ajustes?: AlmacenDeAjustes | null
+  /**
+   * El mes más nuevo que se puede abrir (`AAAA-MM`). La apertura automática pasa el de hoy: si después
+   * de sincronizar el mes a abrir resulta posterior —otra computadora ya abrió el de hoy—, no se toca la
+   * base. Sin esto rige sólo el freno de siempre (`periodoACerrar`).
+   */
+  noPasarDe?: string
 }
+
+/** Lo tira `cerrarMesConLaBase` cuando el mes a abrir pasa de `noPasarDe`: no es una falla, ya está al día. */
+class YaEstaAlDia extends ErrorDeNegocio {}
 
 /**
  * «Cerrar mes» con la base como árbitro (12.6). Hasta la 12.5 el único freno contra cerrar el mes dos
@@ -323,6 +332,11 @@ export async function cerrarMesConLaBase(actor: SesionUsuario, opciones: Opcione
   }
   // Después de sincronizar, los frenos locales ya saben lo que la otra computadora hizo hace un rato.
   const { nuevo } = periodoACerrar()
+  if (opciones.noPasarDe && nuevo > opciones.noPasarDe) {
+    // Antes de escribir nada en la base: esta computadora estaba atrasada y la sincronización le trajo
+    // los meses que abrió otra; abrir `nuevo` sería abrir antes de tiempo.
+    throw new YaEstaAlDia(`El mes ${nombreDePeriodo(nuevo)} todavía no empezó: no se abre antes de tiempo.`)
+  }
   const contexto = await leerContexto(fuente)
   const abierta = contexto.pestanas.find((p) => p.tipo === 'MENSUAL' && p.periodo === nuevo)
   if (abierta && !(await pestanaSinFilas(fuente, abierta.titulo))) {
@@ -344,6 +358,45 @@ export async function cerrarMesConLaBase(actor: SesionUsuario, opciones: Opcione
   const titulo = tituloParaPestanaNueva(contexto, nombreDePestanaMensual(nuevo), nuevo)
   await crearPestanaDelMesEstricta(fuente, contexto, titulo)
   return cerrarMes(actor, { pestana: titulo })
+}
+
+/** Cuántos meses abre como mucho una pasada de `abrirMesSiCorresponde`: frena a una computadora con el reloj adelantado. */
+const MESES_POR_PASADA = 3
+
+/**
+ * Apertura automática del mes: mientras el mes más nuevo de la planilla sea anterior al de hoy, abre el
+ * siguiente con `cerrarMesConLaBase` (la base sigue siendo el árbitro), sin pasarse nunca del de hoy:
+ * si la sincronización trae los meses que abrió otra computadora, se frena ahí. Si el programa estuvo
+ * cerrado varios meses abre los que faltan, en orden, como mucho `MESES_POR_PASADA` por pasada (la
+ * siguiente pasada sigue). Devuelve el resumen del último mes abierto, o null si no hacía falta o si una
+ * vuelta no pudo por cualquier motivo (sin conexión, otra computadora ya lo abrió, planilla vacía): eso
+ * no es un error para la gente, se anota y se reintenta más tarde.
+ */
+export async function abrirMesSiCorresponde(actor: SesionUsuario, opciones: OpcionesDeCierreConLaBase = {}): Promise<ResumenCierreDeMes | null> {
+  let ultimo: ResumenCierreDeMes | null = null
+  for (let vuelta = 0; ; vuelta += 1) {
+    const hoy = periodoDeHoy()
+    const masNuevo = periodosDisponibles()[0]?.periodo
+    if (!masNuevo || masNuevo >= hoy) break
+    if (vuelta >= MESES_POR_PASADA) {
+      anotarEvento('pestana', `Se llegó al tope de ${MESES_POR_PASADA} meses abiertos de una vez (la planilla quedó en ${nombreDePeriodo(masNuevo)}); los que faltan se abren en la próxima pasada.`)
+      break
+    }
+    try {
+      ultimo = await cerrarMesConLaBase(actor, { ...opciones, noPasarDe: hoy })
+    } catch (error) {
+      if (error instanceof YaEstaAlDia) {
+        anotarEvento('pestana', `No hizo falta abrir el mes: la sincronización trajo los meses que abrió otra computadora (${error.message})`)
+        break
+      }
+      // Cualquier falla (también un corte de red a mitad del cierre) es «ahora no se pudo»: nunca se
+      // relanza, para que no aparezca un cartel de error; se reintenta más tarde.
+      const motivo = error instanceof Error ? error.message : String(error)
+      anotarEvento('pestana', `No se abrió el mes automáticamente: ${motivo}`)
+      break
+    }
+  }
+  return ultimo
 }
 
 /** true si la pestaña tiene sólo los encabezados: ninguna fila con algo escrito debajo. */

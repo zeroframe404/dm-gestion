@@ -17,6 +17,7 @@ import { pareceClaveDeAnthropic } from '../shared/asistente'
 import { comprobarAcceso, conectarEmisor, estadoDeAcceso, estadoDeUsuarios, subirLocales } from './servicios/baseDeUsuarios'
 import {
   bajasDelMes,
+  deudoresDelMes,
   cuotasDelClienteEnElMes,
   darDeBaja,
   editarBaja,
@@ -389,6 +390,7 @@ import { deshacerEntradaDeHistorial } from './servicios/deshacer'
 import { estadoDelCierre } from './servicios/deshacerCierre'
 import {
   arrancarSincronizacion,
+  abrirMesSiCorresponde,
   cerrarMesConLaBase,
   deshacerCierreConLaBase,
   detenerSincronizacion,
@@ -882,6 +884,10 @@ export function registrarIpc(): void {
     exigirVista('cartera')
     return exito(bajasDelMes(periodo))
   })
+  manejar('cartera:deudoresDelMes', (periodo) => {
+    exigirVista('cartera')
+    return exito(deudoresDelMes(periodo))
+  })
   manejar('cartera:cerrarMes', async () => {
     exigirEdicion('cartera')
     const actor = exigirRol('SUPER_ADMIN', 'ADMIN')
@@ -889,6 +895,13 @@ export function registrarIpc(): void {
     // pestaña ANTES de copiar las filas, así dos computadoras no pueden cerrar el mismo mes. Sin
     // conexión no se cierra, y el mensaje lo dice (ver `cerrarMesConLaBase`).
     return exito(await cerrarMesConLaBase(actor))
+  })
+  manejar('cartera:abrirMesAutomatico', async () => {
+    exigirEdicion('cartera')
+    const actor = exigirRol('SUPER_ADMIN', 'ADMIN')
+    // Sólo un administrador abre el mes. Sin conexión o si otra computadora ya lo abrió, devuelve null
+    // sin error (ver `abrirMesSiCorresponde`).
+    return exito(await abrirMesSiCorresponde(actor))
   })
   manejar('cartera:estadoDelCierre', () => {
     exigirVista('cartera')

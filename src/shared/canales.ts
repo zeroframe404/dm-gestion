@@ -217,6 +217,7 @@ import type {
   PlantillaAviso,
   ResultadoDeReactivacion,
   ResumenCierreDeMes,
+  ListaDeDeudoresDelMes,
   ResumenDeshacerCierre,
   EstadoDelCierreDeMes,
   // Avisos de rechazo del débito automático.
@@ -454,7 +455,10 @@ export interface Canales {
   'cartera:reactivarBaja': (bajaId: number, cambios?: CambiosDeReactivacion) => Resultado<ResultadoDeReactivacion>
   /** `periodo`: un mes puntual, `null` las bajas sin mes y `''` TODAS las bajas de cualquier mes. */
   'cartera:bajas': (periodo: string | null) => Resultado<FilaBaja[]>
+  /** Las pólizas del mes (`null` = el abierto) que dejaron impagos meses anteriores, desde noviembre 2026. */
+  'cartera:deudoresDelMes': (periodo: string | null) => Resultado<ListaDeDeudoresDelMes>
   'cartera:cerrarMes': () => Resultado<ResumenCierreDeMes>
+  'cartera:abrirMesAutomatico': () => Resultado<ResumenCierreDeMes | null>
   /** Si el último cierre de mes se puede deshacer y, si no, por qué. Sólo para el super administrador. */
   'cartera:estadoDelCierre': () => Resultado<EstadoDelCierreDeMes>
   /** Vuelve atrás el último «Cerrar mes»: saca el mes que abrió. Sólo el super administrador. */

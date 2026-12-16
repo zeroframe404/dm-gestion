@@ -7,6 +7,7 @@ import {
   AVISAR_VTO_APAGADO,
   avisarVtoActivo,
   calcularAlerta,
+  cuotasDeDeudor,
   esDebitoAutomatico,
   fechaDeVencimiento,
   hoyLocal,
@@ -192,4 +193,11 @@ test('la deuda de antes no se tapa con el pago de este mes, y una cuota que toda
 
   // Sin deuda, todo igual que siempre.
   assert.equal(calcularAlerta({ ...base, pagada: true, deudaAnterior: [] }, '2026-12-05').color, 'verde')
+})
+
+test('cuotasDeDeudor deja sólo desde noviembre 2026', () => {
+  const deuda = [{ periodo: '2026-10' }, { periodo: '2026-11' }, { periodo: '2026-12' }]
+  assert.deepEqual(cuotasDeDeudor(deuda), [{ periodo: '2026-11' }, { periodo: '2026-12' }])
+  assert.deepEqual(cuotasDeDeudor([{ periodo: '2026-10' }]), [])
+  assert.equal(cuotasDeDeudor(deuda, '2026-10').length, 3)
 })
