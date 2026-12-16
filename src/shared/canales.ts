@@ -24,6 +24,14 @@ import type {
 } from './horario'
 import type { AutorizacionesIp } from './autorizacionIp'
 import type {
+  AlertaDeSeguridad,
+  ConfigDeSeguridad,
+  EventoDeSeguridad,
+  PanelDeSeguridad,
+  SesionAbierta,
+  UsuarioSinIngresar,
+} from './seguridad'
+import type {
   ArchivoDeDenuncia,
   CambiosDeMiLink,
   DenunciaDeMiLink,
@@ -1180,6 +1188,21 @@ export interface Canales {
   'ips:autorizar': (ip: string, nombre: string) => Resultado<AutorizacionesIp>
   /** Saca una IP de la lista. */
   'ips:desautorizar': (id: string) => Resultado<AutorizacionesIp>
+
+  // Ciberseguridad: registro, configuración, alertas, sesiones y revisión de usuarios (ver servicios/seguridad.ts).
+  /** La configuración vigente: la lee cualquier sesión (la usa para el cierre por inactividad). */
+  'seguridad:config': () => Resultado<ConfigDeSeguridad>
+  'seguridad:guardarConfig': (datos: Pick<ConfigDeSeguridad, 'inactividadMin' | 'claveLargoMin' | 'umbralExportaciones'>) => Resultado<ConfigDeSeguridad>
+  /** El resumen de la pantalla de Ciberseguridad. SUPER_ADMIN. */
+  'seguridad:panel': () => Resultado<PanelDeSeguridad>
+  'seguridad:eventos': (filtros: { tipo?: string; usuario?: string; desde?: string; hasta?: string }) => Resultado<EventoDeSeguridad[]>
+  'seguridad:alertas': () => Resultado<AlertaDeSeguridad[]>
+  'seguridad:sesiones': () => Resultado<SesionAbierta[]>
+  /** Cierra la sesión de otra persona; devuelve la lista actualizada. */
+  'seguridad:cerrarSesion': (id: string) => Resultado<SesionAbierta[]>
+  'seguridad:sinIngresar': () => Resultado<UsuarioSinIngresar[]>
+  /** La pantalla detectó inactividad: anota y cierra la sesión de esta computadora. */
+  'seguridad:cerrarPorInactividad': () => Resultado<null>
 
   // Cartera → Galeno NOVEDADES (15.4). Distinto canal y distinto nombre que el bloque de arriba a
   // propósito: esto NO es la API REST de Galeno (cotización/emisión), es la sincronización con el

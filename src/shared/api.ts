@@ -559,6 +559,18 @@ export interface ApiDm {
     liberar: Remota<'licencia:liberar'>
     alCambiar: Suscripcion<'licencia:cambio'>
   }
+  /** Ciberseguridad: registro, configuración, alertas y sesiones. Ver canales.ts. */
+  seguridad: {
+    config: Remota<'seguridad:config'>
+    guardarConfig: Remota<'seguridad:guardarConfig'>
+    panel: Remota<'seguridad:panel'>
+    eventos: Remota<'seguridad:eventos'>
+    alertas: Remota<'seguridad:alertas'>
+    sesiones: Remota<'seguridad:sesiones'>
+    cerrarSesion: Remota<'seguridad:cerrarSesion'>
+    sinIngresar: Remota<'seguridad:sinIngresar'>
+    cerrarPorInactividad: Remota<'seguridad:cerrarPorInactividad'>
+  }
   /** Autorizaciones de IP (Ciberseguridad). Ver canales.ts. */
   ips: {
     estado: Remota<'ips:estado'>
