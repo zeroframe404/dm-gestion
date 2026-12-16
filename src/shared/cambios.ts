@@ -33,6 +33,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     version: '18.1.16',
     fecha: '2026-12-16',
     cambios: [
+      { tipo: 'modificado', texto: 'Cartera → Flotas: el aviso de cómo se arman las flotas pasó a un ícono de ayuda (?) a la izquierda del buscador; al pasar el mouse por encima muestra el mismo mensaje. Así ya no ocupa lugar en la pantalla.' },
       { tipo: 'modificado', texto: 'Cartera → Planilla del mes: el mes nuevo se abre solo cuando entra un administrador, ya no hace falta apretar «Cerrar mes» (el botón se sacó). Un mes nunca se abre antes de tiempo: recién se arma cuando llega su día.' },
       { tipo: 'agregado', texto: 'Cartera → Planilla del mes: al abrirse un mes, el administrador ve la lista de quienes dejaron impaga una cuota de meses anteriores (desde noviembre de 2026), un renglón por póliza, con el botón «Dar de baja» en cada uno y, abajo, «Decidir después» para dejarlo para más tarde. Mientras no pagan ni se les da de baja, esas pólizas llevan la etiqueta «DEUDOR» en la planilla. El programa nunca da de baja a nadie por su cuenta.' },
       { tipo: 'modificado', texto: 'Cartera: mientras un administrador no abra el mes de hoy, los empleados no pueden cargar nada y ven el aviso «Todavía no se abrió el mes». Apenas el administrador ingresa, el mes se abre solo y pueden trabajar sin reiniciar.' },
