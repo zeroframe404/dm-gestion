@@ -16,6 +16,7 @@ import { SelectorDeColumnas, useColumnasElegidas } from '../../componentes/Selec
 import { useNavegacion } from '../../contexto/Navegacion'
 import { usePuedeEditar } from '../../contexto/Permisos'
 import { claveDeObjeto } from '../../../shared/presencia'
+import { antiguedadDeDeuda, hoyLocal } from '../../../shared/semaforo'
 import { MarcaDePresencia } from '../../componentes/Presencia'
 import { TablaVirtual, type ColumnaTabla } from '../../componentes/TablaVirtual'
 import { DialogoDeudores } from './DialogoDeudores'
@@ -232,7 +233,11 @@ function ListadoDeClientes({
         ) : fila.estado === 'SIN POLIZAS' ? (
           <Etiqueta tono="neutro">Sin pólizas</Etiqueta>
         ) : fila.conDeuda ? (
-          <Etiqueta tono="peligro">Con deuda</Etiqueta>
+          <div className="flex flex-col items-start gap-0.5">
+            <Etiqueta tono="peligro">Con deuda</Etiqueta>
+            {/* Desde cuándo debe: el vencimiento más viejo de lo que no pagó. */}
+            <span className="text-xs text-slate-500">{antiguedadDeDeuda(fila.deudaDesde, hoyLocal())}</span>
+          </div>
         ) : (
           <Etiqueta tono="exito">Al día</Etiqueta>
         ),

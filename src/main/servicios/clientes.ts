@@ -16,7 +16,7 @@ import {
   type DireccionEstructurada,
 } from '../../shared/direccion'
 import { leerIntegrantes } from '../../shared/riesgos'
-import { esDebitoAutomatico, hoyLocal } from '../../shared/semaforo'
+import { esDebitoAutomatico, fechaDeVencimiento, hoyLocal } from '../../shared/semaforo'
 import { coincideAlguno, listaDeFiltro } from '../../shared/filtros'
 import { ramaDeVehiculo } from '../../shared/ramas'
 import { mismaSucursal } from '../../shared/sucursales'
@@ -124,7 +124,8 @@ interface Agregados {
   polizasTotales: Map<number, number>
   companias: Map<number, string[]>
   vehiculos: Map<number, number>
-  conDeuda: Set<number>
+  /** Quién debe, y desde cuándo: el vencimiento más viejo de lo que le falta pagar ('AAAA-MM-DD'; null si no se sabe). */
+  conDeuda: Map<number, string | null>
   /** Quiénes tienen alguna baja registrada, para no confundirlos con un alta recién cargada. */
   conBajas: Set<number>
 }
@@ -207,8 +208,14 @@ function agregados(clienteId?: number): Agregados {
  * mes se traen enteras en UNA consulta y la deuda se resuelve acá, en memoria, en vez de intentar
  * escribir esa lista dentro del SQL y que después las dos versiones se separen.
  */
-function clientesConDeuda(clienteId: number | null): Set<number> {
-  const conDeuda = new Set<number>()
+function clientesConDeuda(clienteId: number | null): Map<number, string | null> {
+  const conDeuda = new Map<number, string | null>()
+  /** Anota la deuda y se queda con el vencimiento más viejo de cada cliente. */
+  const anotar = (clienteId: number, vencimiento: string | null): void => {
+    const actual = conDeuda.get(clienteId)
+    if (actual === undefined) conDeuda.set(clienteId, vencimiento)
+    else if (vencimiento && (actual === null || vencimiento < actual)) conDeuda.set(clienteId, vencimiento)
+  }
   const periodo = mesAbierto()
   if (!periodo) return conDeuda
   const base = db()
@@ -226,7 +233,7 @@ function clientesConDeuda(clienteId: number | null): Set<number> {
 
   const cuotas = base
     .prepare(
-      `SELECT c.cliente_id, c.poliza_id, c.pago_fecha, COALESCE(c.forma_pago, p.forma_pago) AS forma_pago
+      `SELECT c.cliente_id, c.poliza_id, c.pago_fecha, c.dia_vencimiento_numero, COALESCE(c.forma_pago, p.forma_pago) AS forma_pago
        FROM cuotas_mes c LEFT JOIN polizas p ON p.id = c.poliza_id
        WHERE c.periodo = @periodo AND c.dada_de_baja = 0
          -- La misma guarda que usan deudores.ts y cobranzas.ts: una póliza dada de baja no debe
@@ -239,6 +246,7 @@ function clientesConDeuda(clienteId: number | null): Set<number> {
     cliente_id: number | null
     poliza_id: number | null
     pago_fecha: string | null
+    dia_vencimiento_numero: number | null
     forma_pago: string | null
   }>
 
@@ -247,7 +255,7 @@ function clientesConDeuda(clienteId: number | null): Set<number> {
     if (cuota.pago_fecha) continue
     if (cuota.poliza_id !== null && conPagoRegistrado.has(cuota.poliza_id)) continue
     if (esDebitoAutomatico(cuota.forma_pago)) continue
-    conDeuda.add(cuota.cliente_id)
+    anotar(cuota.cliente_id, fechaDeVencimiento(periodo, cuota.dia_vencimiento_numero))
   }
 
   // Lo que quedó sin pagar de los meses anteriores, con la misma regla que el «Debe desde …».
@@ -257,7 +265,8 @@ function clientesConDeuda(clienteId: number | null): Set<number> {
       .prepare(`SELECT id, cliente_id FROM polizas WHERE (@cliente IS NULL OR cliente_id = @cliente)`)
       .all({ cliente: clienteId }) as Array<{ id: number; cliente_id: number }>
     for (const poliza of polizas) {
-      if (deudas.has(poliza.id)) conDeuda.add(poliza.cliente_id)
+      const atrasadas = deudas.get(poliza.id)
+      if (atrasadas) anotar(poliza.cliente_id, atrasadas.reduce<string | null>((viejo, c) => (viejo === null || c.vencimiento < viejo ? c.vencimiento : viejo), null))
     }
   }
   return conDeuda
@@ -287,6 +296,7 @@ function armarFila(cruda: FilaClienteCruda, datos: Agregados): FilaCliente {
     polizasActivas: datos.polizasActivas.get(cruda.id) ?? 0,
     vehiculos: datos.vehiculos.get(cruda.id) ?? 0,
     conDeuda: datos.conDeuda.has(cruda.id),
+    deudaDesde: datos.conDeuda.get(cruda.id) ?? null,
     companias: datos.companias.get(cruda.id) ?? [],
     estado: estadoDelCliente(cruda.id, datos),
   }
