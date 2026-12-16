@@ -18,7 +18,7 @@ import { coincideAlguno, dentroDelRango, mismoTextoDeFiltro } from '../../../sha
 import { claveDeCelda, claveDeFilaDeCelda } from '../../../shared/presencia'
 import { NOMBRE_RAMA, ramaDeVehiculo, type Rama } from '../../../shared/ramas'
 import { mismaSucursal } from '../../../shared/sucursales'
-import type { CampoEditable, FilaCartera, PlanillaDelMes as DatosPlanilla } from '../../../shared/tipos'
+import type { CampoEditable, FilaCartera, PlanillaDelMes as DatosPlanilla, ResumenCierreDeMes } from '../../../shared/tipos'
 import { DialogoRechazo } from '../../componentes/DialogoRechazo'
 import { FiltroMultiple } from '../../componentes/FiltroMultiple'
 import { RangoDeFecha } from '../../componentes/RangoDeFecha'
@@ -248,7 +248,6 @@ const FILTROS_VACIOS: Filtros = {
 export function PlanillaDelMes() {
   const usuario = useUsuarioActual()
   const puedeEditarCartera = usePuedeEditar('cartera')
-  const puedeCerrarMes = usuario.rol !== 'EMPLEADO' && puedeEditarCartera
   // Sólo el super administrador puede volver atrás un cierre hecho por error.
   const puedeDeshacerCierre = usuario.rol === 'SUPER_ADMIN' && puedeEditarCartera
 
@@ -262,7 +261,6 @@ export function PlanillaDelMes() {
   const [pagoDe, setPagoDe] = useState<FilaCartera | null>(null)
   const [bajaDe, setBajaDe] = useState<FilaCartera | null>(null)
   const [rechazoDe, setRechazoDe] = useState<FilaCartera | null>(null)
-  const [cerrando, setCerrando] = useState(false)
   const [deshaciendoCierre, setDeshaciendoCierre] = useState(false)
 
   /**
@@ -299,7 +297,7 @@ export function PlanillaDelMes() {
   useRefrescoEnVivo({
     tipos: ['MENSUAL', 'BAJAS', 'PAGOS', 'APP_RECHAZOS'],
     recargar: () => cargar(datos?.periodo ?? null, { enSilencio: true }),
-    postergar: () => editando !== null || pagoDe !== null || bajaDe !== null || rechazoDe !== null || cerrando,
+    postergar: () => editando !== null || pagoDe !== null || bajaDe !== null || rechazoDe !== null,
   })
 
   /**
@@ -488,24 +486,22 @@ export function PlanillaDelMes() {
     [reemplazar],
   )
 
-  const cerrarMes = useCallback(async () => {
-    setCerrando(true)
-    setError(null)
-    const resultado = await window.dm.cartera.cerrarMes()
-    if (resultado.ok) {
-      const { adelantosAcreditados, adelantosPendientes } = resultado.datos
+  // El mes se abre solo (lo dispara <AperturaAutomaticaDeMes />): acá sólo se muestra el resultado.
+  useEffect(() => {
+    const alAbrirse = (e: Event) => {
+      const resumen = (e as CustomEvent<ResumenCierreDeMes>).detail
+      const { adelantosAcreditados, adelantosPendientes } = resumen
       const adelantos = [
         adelantosAcreditados > 0 ? `${adelantosAcreditados} nacieron pagas por pagos adelantados` : '',
         adelantosPendientes > 0 ? `${adelantosPendientes} tienen un pago adelantado para imputar (mirá «Adelantos sin imputar»)` : '',
       ].filter(Boolean)
       setAviso(
-        `Se abrió ${nombreDePeriodo(resultado.datos.periodo)} con ${resultado.datos.filasCreadas} pólizas${adelantos.length ? `: ${adelantos.join(' y ')}` : ''}.`,
+        `Se abrió ${nombreDePeriodo(resumen.periodo)} con ${resumen.filasCreadas} pólizas${adelantos.length ? `: ${adelantos.join(' y ')}` : ''}.`,
       )
-      await cargar(resultado.datos.periodo)
-    } else {
-      setError(resultado.error)
+      void cargar(null)
     }
-    setCerrando(false)
+    window.addEventListener('dm:mes-abierto', alAbrirse)
+    return () => window.removeEventListener('dm:mes-abierto', alAbrirse)
   }, [cargar])
 
   const imputarAdelanto = useCallback(
@@ -683,11 +679,6 @@ export function PlanillaDelMes() {
           {puedeDeshacerCierre && datos.periodos.length > 1 && datos.periodos[0]?.periodo === datos.periodo && (
             <Boton escribe icono="cerrar" onClick={() => setDeshaciendoCierre(true)} title="Vuelve atrás el último «Cerrar mes» si todavía no se cargó nada en el mes nuevo">
               Deshacer cierre
-            </Boton>
-          )}
-          {puedeCerrarMes && (
-            <Boton escribe variante="primario" icono="mas" onClick={() => void cerrarMes()} cargando={cerrando}>
-              Cerrar mes
             </Boton>
           )}
         </div>
