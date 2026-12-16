@@ -307,6 +307,17 @@ export function PlanillaDelMes() {
   }, [cargar])
 
   /**
+   * Qué mes pedir al recargar (refresco en vivo y «Actualizar»): mientras se espera la apertura, o si se
+   * está mirando el mes más nuevo, se sigue al más nuevo (null). Si no, quien espera —en cualquier
+   * computadora, no sólo en la del administrador que lo abrió— se quedaría mirando el mes viejo cuando
+   * el nuevo llega por la sincronización.
+   */
+  const periodoAlRecargar = (): string | null => {
+    if (!datos || datos.esperandoApertura || datos.periodo === datos.periodos[0]?.periodo) return null
+    return datos.periodo
+  }
+
+  /**
    * Lo que cobró, dio de baja o cargó la otra sucursal aparece acá solo. Es la pantalla donde más se
    * nota: dos mostradores trabajan el mismo mes al mismo tiempo.
    *
@@ -319,7 +330,7 @@ export function PlanillaDelMes() {
    */
   useRefrescoEnVivo({
     tipos: ['MENSUAL', 'BAJAS', 'PAGOS', 'APP_RECHAZOS'],
-    recargar: () => cargar(datos?.periodo ?? null, { enSilencio: true }),
+    recargar: () => cargar(periodoAlRecargar(), { enSilencio: true }),
     postergar: () => editando !== null || pagoDe !== null || bajaDe !== null || rechazoDe !== null,
   })
 
@@ -713,7 +724,9 @@ export function PlanillaDelMes() {
     )
   }
 
-  // Un EMPLEADO no trabaja hasta que un administrador abra el mes de hoy: se recarga solo cuando llega `dm:mes-abierto`.
+  // Un EMPLEADO no trabaja hasta que un administrador abra el mes de hoy. Se recarga solo: el refresco en
+  // vivo trae el mes nuevo cuando llega por la sincronización (en la computadora del administrador que lo
+  // abrió, además, con `dm:mes-abierto`); `periodoAlRecargar` pide el más nuevo y no el que se esperaba.
   if (datos.esperandoApertura) {
     return (
       <div className="p-8">
@@ -750,7 +763,7 @@ export function PlanillaDelMes() {
         )}
 
         <div className="ml-auto flex items-center gap-2">
-          <Boton icono="cargando" onClick={() => void cargar(datos.periodo)} disabled={cargando}>
+          <Boton icono="cargando" onClick={() => void cargar(periodoAlRecargar())} disabled={cargando}>
             Actualizar
           </Boton>
           {puedeDeshacerCierre && datos.periodos.length > 1 && datos.periodos[0]?.periodo === datos.periodo && (
@@ -1014,7 +1027,13 @@ export function PlanillaDelMes() {
         deudores={deudores}
         alDarDeBaja={(filaId) => {
           const fila = datos.filas.find((f) => f.filaId === filaId)
-          if (!fila) return
+          if (!fila) {
+            // La fila ya no está en la planilla (p. ej. otra computadora la dio de baja y el refresco en
+            // vivo la sacó): se recarga y se vuelve a pedir la lista, sin dejar el cartel con un renglón viejo.
+            setVerDeudores(false)
+            void cargar(periodoAlRecargar(), { enSilencio: true }).then(() => volverAPedirDeudores())
+            return
+          }
           bajaDesdeDeudores.current = true
           setVerDeudores(false)
           setBajaDe(fila)

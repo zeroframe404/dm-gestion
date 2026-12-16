@@ -296,12 +296,14 @@ test('abrirMesSiCorresponde abre todos los meses que faltan hasta el actual', as
   en(lanus1)
   const resumen = await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
   assert.ok(resumen, 'abrió al menos un mes')
-  // Desde agosto 2026 se abren como mucho 12 meses (tope de vueltas): el esperado no depende de cuándo se corra.
-  const esperado = periodoDeHoy() < '2027-08' ? periodoDeHoy() : '2027-08'
+  // Desde agosto 2026 se abren como mucho 3 meses por pasada (tope de vueltas): el esperado no depende de cuándo se corra.
+  const esperado = periodoDeHoy() < '2026-11' ? periodoDeHoy() : '2026-11'
   assert.equal(resumen.periodo, esperado)
   assert.equal(planillaDelMes(null).periodo, esperado)
   const periodos = periodosDisponibles().length
   const filas = planillaDelMes(null).filas.length
+  const topeAnotado = lanus1.db.prepare(`SELECT COUNT(*) AS n FROM eventos_sync WHERE detalle LIKE '%tope%'`).get() as { n: number }
+  assert.equal(topeAnotado.n > 0, esperado !== periodoDeHoy(), 'si se llegó al tope de meses por pasada, queda anotado')
   if (esperado === periodoDeHoy()) {
     assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) }), null, 'ya está al día')
   }
@@ -331,20 +333,28 @@ test('abrirMesSiCorresponde: si la conexión se cae después de sincronizar, dev
   cerrarTodo()
 })
 
-test('abrirMesSiCorresponde: la segunda computadora no duplica ni muestra error', async () => {
-  const { hoja, lanus1, lanus2 } = await dosComputadoras()
-  en(lanus1)
-  await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
-  await subirTodo(lanus1)
-  en(lanus2)
-  const estructuraDeVerdad = hoja.estructura.bind(hoja)
-  hoja.estructura = async () => {
-    const estructura = await estructuraDeVerdad()
-    return { ...estructura, pestanas: estructura.pestanas.filter((p) => p.titulo !== 'SEPTIEMBRE') }
+/** Abre en esa computadora todos los meses que faltan hasta el de hoy (varias pasadas: cada una tiene tope). */
+async function abrirHastaHoy(pc: Computadora, hoja: HojaSimulada): Promise<void> {
+  en(pc)
+  for (let pasada = 0; pasada < 20 && periodosDisponibles()[0]!.periodo < periodoDeHoy(); pasada += 1) {
+    await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => pc.motor.sincronizarAhora(true) })
+    await subirTodo(pc)
   }
-  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: async () => undefined }), null)
-  hoja.estructura = estructuraDeVerdad
-  assert.equal(periodosDisponibles().some((p) => p.periodo === '2026-09'), false, 'Lanús 2 no copió ninguna fila')
+  assert.equal(periodosDisponibles()[0]!.periodo, periodoDeHoy(), `${pc.nombre} llegó al mes de hoy`)
+}
+
+test('abrirMesSiCorresponde: la computadora atrasada se pone al día y NO abre el mes que viene', async () => {
+  const { hoja, lanus1, lanus2 } = await dosComputadoras()
+  // Lanús 1 ya abrió todos los meses hasta el de hoy; Lanús 2 sigue con lo que tenía (agosto 2026).
+  await abrirHastaHoy(lanus1, hoja)
+  const pestanasAntes = hoja.titulos()
+  en(lanus2)
+  assert.ok(periodosDisponibles()[0]!.periodo < periodoDeHoy(), 'Lanús 2 está atrasada')
+  // Con la sincronización de verdad: le trae los meses que abrió Lanús 1 y ahí se tiene que frenar.
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus2.motor.sincronizarAhora(true) }), null, 'no abrió nada ni mostró error')
+  assert.deepEqual(hoja.titulos(), pestanasAntes, 'la base no ganó ninguna pestaña')
+  assert.equal(periodosDisponibles()[0]!.periodo, periodoDeHoy(), 'Lanús 2 quedó en el mes de hoy, no en el que viene')
+  assert.ok(periodosDisponibles().every((p) => p.periodo <= periodoDeHoy()))
   cerrarTodo()
 })
 

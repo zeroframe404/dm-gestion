@@ -488,6 +488,23 @@ test('deudoresDelMes lista a los que dejaron impago el mes anterior', async () =
   assert.ok(!lista.deudores.some((d) => d.nombre === CLIENTES.gonzalez.nombre), 'el que pagó no es deudor')
 })
 
+test('deudoresDelMes: una persona con dos pólizas impagas sale dos veces, un renglón por póliza', async () => {
+  const db = await carteraDePrueba()
+  // Pérez tiene dos pólizas (auto y moto), en débito automático en la hoja: se pasan a efectivo y se
+  // dejan las dos impagas en agosto.
+  const polizas = [CLIENTES.perezAuto.poliza, CLIENTES.perezMoto.poliza]
+  const marcas = polizas.map(() => '?').join(', ')
+  db.prepare(`DELETE FROM pagos WHERE cuota_fila_id IN (SELECT fila_id FROM cuotas_mes WHERE periodo = '2026-08' AND numero_poliza IN (${marcas}))`).run(...polizas)
+  db.prepare(`DELETE FROM pagos WHERE periodo = '2026-08' AND poliza_id IN (SELECT poliza_id FROM cuotas_mes WHERE numero_poliza IN (${marcas}))`).run(...polizas)
+  db.prepare(`UPDATE cuotas_mes SET pago = NULL, pago_fecha = NULL, forma_pago = 'EFECTIVO' WHERE periodo = '2026-08' AND numero_poliza IN (${marcas})`).run(...polizas)
+  cerrarMes(DANIEL)
+  const perez = deudoresDelMes('2026-09', { hoy: '2026-09-20', desde: '2026-08' }).deudores.filter((d) => d.nombre === CLIENTES.perezAuto.nombre)
+  assert.equal(perez.length, 2, 'un renglón por póliza')
+  assert.deepEqual(perez.map((d) => d.numeroPoliza).sort(), [...polizas].sort())
+  assert.notEqual(perez[0]!.filaId, perez[1]!.filaId)
+  assert.notEqual(perez[0]!.polizaId, perez[1]!.polizaId)
+})
+
 test('deudoresDelMes: con el límite de noviembre 2026 no aparece lo viejo', async () => {
   await carteraDePrueba()
   cerrarMes(DANIEL)
