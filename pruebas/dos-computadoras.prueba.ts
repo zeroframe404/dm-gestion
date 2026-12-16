@@ -21,7 +21,7 @@ import {
   repararCuotasBajadasAMedias,
   repararCuotasDuplicadas,
 } from '../src/main/servicios/reparaciones'
-import { cerrarMesConLaBase, deshacerCierreConLaBase } from '../src/main/servicios/sincronizacion'
+import { abrirMesSiCorresponde, cerrarMesConLaBase, deshacerCierreConLaBase } from '../src/main/servicios/sincronizacion'
 import { estadoDelCierre } from '../src/main/servicios/deshacerCierre'
 import {
   reiniciarLecturaDeCierresDeshechos,
@@ -32,7 +32,7 @@ import { apurarAgrupadas, cuantasFallidas, cuantasPendientes } from '../src/main
 import { MotorDeSincronizacion } from '../src/main/sincronizacion/motor'
 import { PESTANA_CAJA_APP, PESTANA_PAGOS_APP } from '../src/main/sincronizacion/pestanasApp'
 import { sanearDireccion } from '../src/shared/direccion'
-import { hoyLocal } from '../src/shared/semaforo'
+import { hoyLocal, periodoDeHoy } from '../src/shared/semaforo'
 import type { DatosDeCliente, FilaCartera, SesionUsuario } from '../src/shared/tipos'
 import { CLIENTES, construirHojaDePrueba } from './hoja-de-prueba'
 import { HojaSimulada } from './hoja-simulada'
@@ -287,6 +287,47 @@ test('dos computadoras cierran el mes: sólo una crea la planilla nueva y la otr
 
   // Sin conexión con la base no se cierra: el candado vive en la base.
   await assert.rejects(cerrarMesConLaBase(DANIEL, { fuente: null }), /Sin conexión con la base/)
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde abre todos los meses que faltan hasta el actual', async () => {
+  const { hoja, lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const resumen = await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
+  assert.ok(resumen, 'abrió al menos un mes')
+  assert.equal(resumen.periodo, periodoDeHoy())
+  assert.equal(planillaDelMes(null).periodo, periodoDeHoy())
+  const periodos = periodosDisponibles().length
+  const filas = planillaDelMes(null).filas.length
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) }), null, 'ya está al día')
+  assert.equal(periodosDisponibles().length, periodos)
+  assert.equal(planillaDelMes(null).filas.length, filas, 'no se crean filas')
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde sin conexión no tira error ni cambia nada', async () => {
+  const { lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const antes = periodosDisponibles().map((p) => p.periodo)
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: null }), null)
+  assert.deepEqual(periodosDisponibles().map((p) => p.periodo), antes)
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde: la segunda computadora no duplica ni muestra error', async () => {
+  const { hoja, lanus1, lanus2 } = await dosComputadoras()
+  en(lanus1)
+  await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
+  await subirTodo(lanus1)
+  en(lanus2)
+  const estructuraDeVerdad = hoja.estructura.bind(hoja)
+  hoja.estructura = async () => {
+    const estructura = await estructuraDeVerdad()
+    return { ...estructura, pestanas: estructura.pestanas.filter((p) => p.titulo !== 'SEPTIEMBRE') }
+  }
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: async () => undefined }), null)
+  hoja.estructura = estructuraDeVerdad
+  assert.equal(periodosDisponibles().some((p) => p.periodo === '2026-09'), false, 'Lanús 2 no copió ninguna fila')
   cerrarTodo()
 })
 

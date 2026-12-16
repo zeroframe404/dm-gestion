@@ -84,6 +84,7 @@ export interface ApiDm {
     bajas: Remota<'cartera:bajas'>
     deudoresDelMes: Remota<'cartera:deudoresDelMes'>
     cerrarMes: Remota<'cartera:cerrarMes'>
+    abrirMesAutomatico: Remota<'cartera:abrirMesAutomatico'>
     estadoDelCierre: Remota<'cartera:estadoDelCierre'>
     deshacerCierre: Remota<'cartera:deshacerCierre'>
     historialDeFila: Remota<'cartera:historialDeFila'>

@@ -2,7 +2,7 @@
 // cambia el estado y expone lo que muestra Administración → Sincronización.
 import { app } from 'electron'
 import path from 'node:path'
-import { nombreDePeriodo } from '../../shared/semaforo'
+import { nombreDePeriodo, periodoDeHoy } from '../../shared/semaforo'
 import type {
   EntradaDeCola,
   EstadoSincronizacion,
@@ -33,7 +33,7 @@ import {
   type ServicioDeRespaldo,
 } from '../sincronizacion/respaldo'
 import { FuenteVps } from '../vps/fuenteVps'
-import { cerrarMes, nombreDePestanaMensual, periodoACerrar } from './cartera'
+import { cerrarMes, nombreDePestanaMensual, periodoACerrar, periodosDisponibles } from './cartera'
 import { deshacerCierreLocal, estadoDelCierre } from './deshacerCierre'
 import { esAlmacenDeAdjuntos, hayAdjuntosPendientes, subirAdjuntosPendientes, usarAlmacenDeAdjuntos, verificarAdjuntosContraElServidor } from './adjuntos'
 import { esDemo } from '../canal'
@@ -343,6 +343,29 @@ export async function cerrarMesConLaBase(actor: SesionUsuario, opciones: Opcione
   const titulo = tituloParaPestanaNueva(contexto, nombreDePestanaMensual(nuevo), nuevo)
   await crearPestanaDelMesEstricta(fuente, contexto, titulo)
   return cerrarMes(actor, { pestana: titulo })
+}
+
+/**
+ * Apertura automática del mes: mientras el mes más nuevo de la planilla sea anterior al de hoy, abre el
+ * siguiente con `cerrarMesConLaBase` (la base sigue siendo el árbitro). Si el programa estuvo cerrado
+ * varios meses abre todos los que faltan, en orden, hasta el actual y no más. Devuelve el resumen del
+ * último mes abierto, o null si no hacía falta o si una vuelta no pudo (sin conexión, otra computadora
+ * ya lo abrió, planilla vacía): eso no es un error para la gente, se anota y se reintenta más tarde.
+ */
+export async function abrirMesSiCorresponde(actor: SesionUsuario, opciones: OpcionesDeCierreConLaBase = {}): Promise<ResumenCierreDeMes | null> {
+  let ultimo: ResumenCierreDeMes | null = null
+  for (let vuelta = 0; vuelta < 12; vuelta += 1) {
+    const masNuevo = periodosDisponibles()[0]?.periodo
+    if (!masNuevo || masNuevo >= periodoDeHoy()) break
+    try {
+      ultimo = await cerrarMesConLaBase(actor, opciones)
+    } catch (error) {
+      if (!(error instanceof ErrorDeNegocio)) throw error
+      anotarEvento('pestana', `No se abrió el mes automáticamente: ${error.message}`)
+      break
+    }
+  }
+  return ultimo
 }
 
 /** true si la pestaña tiene sólo los encabezados: ninguna fila con algo escrito debajo. */

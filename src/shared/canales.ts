@@ -458,6 +458,7 @@ export interface Canales {
   /** Las pólizas del mes (`null` = el abierto) que dejaron impagos meses anteriores, desde noviembre 2026. */
   'cartera:deudoresDelMes': (periodo: string | null) => Resultado<ListaDeDeudoresDelMes>
   'cartera:cerrarMes': () => Resultado<ResumenCierreDeMes>
+  'cartera:abrirMesAutomatico': () => Resultado<ResumenCierreDeMes | null>
   /** Si el último cierre de mes se puede deshacer y, si no, por qué. Sólo para el super administrador. */
   'cartera:estadoDelCierre': () => Resultado<EstadoDelCierreDeMes>
   /** Vuelve atrás el último «Cerrar mes»: saca el mes que abrió. Sólo el super administrador. */
