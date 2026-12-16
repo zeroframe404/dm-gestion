@@ -1,7 +1,7 @@
 // Cartera: la planilla del mes, sus acciones (avisar, registrar pago, dar de baja) y el cierre de mes.
 // Todo lo que se cambia acá queda anotado en el historial.
 import { ramasParaElegir } from '../../shared/ramas'
-import { esDebitoAutomatico, fechaDeVencimiento, hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
+import { cuotasDeDeudor, esDebitoAutomatico, fechaDeVencimiento, hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
 import {
   ALCANCES_DEL_PAGO,
   ESTADOS_DE_COBRO,
@@ -20,6 +20,8 @@ import {
   type EstadoDeCobro,
   type FilaBaja,
   type CuotaAdeudada,
+  type DeudorDelMes,
+  type ListaDeDeudoresDelMes,
   type FilaCartera,
   type ModoDeAdelanto,
   type MotivoDeBaja,
@@ -282,6 +284,44 @@ export function periodosDisponibles(): PeriodoCartera[] {
     .all() as Array<{ periodo: string; filas: number }>
   const masNuevo = filas[0]?.periodo ?? null
   return filas.map((f) => ({ periodo: f.periodo, filas: f.filas, esElActual: f.periodo === masNuevo }))
+}
+
+/**
+ * Las pólizas del mes (por defecto el abierto) que dejaron impagos meses anteriores, para marcarlas y
+ * poder darlas de baja. «Impago» es la regla de la Mora (`deudasAnteriores`), recortada a los meses desde
+ * `PRIMER_MES_DE_DEUDORES` (`desde` sólo lo cambian las pruebas). Una fila por póliza, ordenada por nombre.
+ */
+export function deudoresDelMes(periodo: string | null, opciones: { hoy?: string; desde?: string } = {}): ListaDeDeudoresDelMes {
+  const elegido = periodo ?? periodosDisponibles()[0]?.periodo ?? periodoDeHoy()
+  const deudas = deudasAnteriores(elegido, null, opciones.hoy ?? hoyLocal())
+  if (deudas.size === 0) return { periodo: elegido, deudores: [] }
+  const dias = diasCoberturaPorCompania()
+  const crudas = db()
+    .prepare(`${SELECT_PLANILLA} WHERE c.periodo = ? AND c.dada_de_baja = 0`)
+    .all(elegido) as FilaCruda[]
+  const deudores: DeudorDelMes[] = []
+  for (const cruda of crudas) {
+    const fila = aFila(cruda, dias)
+    if (fila.polizaId === null) continue
+    const cuotas = cuotasDeDeudor(deudas.get(fila.polizaId) ?? [], opciones.desde)
+    if (cuotas.length === 0) continue
+    cuotas.sort((a, b) => a.periodo.localeCompare(b.periodo))
+    const total = cuotas.some((c) => c.cuotaMonto === null) ? null : cuotas.reduce((suma, c) => suma + (c.cuotaMonto ?? 0), 0)
+    deudores.push({
+      filaId: fila.filaId,
+      polizaId: fila.polizaId,
+      nombre: fila.nombre,
+      documento: fila.documento,
+      compania: fila.compania,
+      numeroPoliza: fila.numeroPoliza,
+      patente: fila.patente,
+      sucursal: fila.sucursal,
+      cuotas,
+      total,
+    })
+  }
+  deudores.sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+  return { periodo: elegido, deudores }
 }
 
 function valoresDistintos(consulta: string): string[] {

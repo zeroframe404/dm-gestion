@@ -82,6 +82,7 @@ export interface ApiDm {
     deshacerBaja: Remota<'cartera:deshacerBaja'>
     reactivarBaja: Remota<'cartera:reactivarBaja'>
     bajas: Remota<'cartera:bajas'>
+    deudoresDelMes: Remota<'cartera:deudoresDelMes'>
     cerrarMes: Remota<'cartera:cerrarMes'>
     estadoDelCierre: Remota<'cartera:estadoDelCierre'>
     deshacerCierre: Remota<'cartera:deshacerCierre'>

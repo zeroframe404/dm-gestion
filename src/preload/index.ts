@@ -111,6 +111,7 @@ const api: ApiDm = {
     reactivarBaja: (bajaId, cambios) => invocar('cartera:reactivarBaja', bajaId, cambios),
     bajas: (periodo) => invocar('cartera:bajas', periodo),
     cerrarMes: () => invocar('cartera:cerrarMes'),
+    deudoresDelMes: (periodo) => invocar('cartera:deudoresDelMes', periodo),
     estadoDelCierre: () => invocar('cartera:estadoDelCierre'),
     deshacerCierre: () => invocar('cartera:deshacerCierre'),
     historialDeFila: (filaId) => invocar('cartera:historialDeFila', filaId),

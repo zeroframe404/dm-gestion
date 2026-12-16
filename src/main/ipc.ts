@@ -17,6 +17,7 @@ import { pareceClaveDeAnthropic } from '../shared/asistente'
 import { comprobarAcceso, conectarEmisor, estadoDeAcceso, estadoDeUsuarios, subirLocales } from './servicios/baseDeUsuarios'
 import {
   bajasDelMes,
+  deudoresDelMes,
   cuotasDelClienteEnElMes,
   darDeBaja,
   editarBaja,
@@ -881,6 +882,10 @@ export function registrarIpc(): void {
   manejar('cartera:bajas', (periodo) => {
     exigirVista('cartera')
     return exito(bajasDelMes(periodo))
+  })
+  manejar('cartera:deudoresDelMes', (periodo) => {
+    exigirVista('cartera')
+    return exito(deudoresDelMes(periodo))
   })
   manejar('cartera:cerrarMes', async () => {
     exigirEdicion('cartera')

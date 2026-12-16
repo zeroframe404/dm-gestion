@@ -1020,6 +1020,28 @@ export interface CuotaAdeudada {
   imputada: boolean
 }
 
+/** Una póliza con cuotas de deudor en el mes abierto (ver `deudoresDelMes`). Una fila por póliza. */
+export interface DeudorDelMes {
+  /** La fila del mes abierto: es la que recibe «Dar de baja». */
+  filaId: string
+  polizaId: number
+  nombre: string | null
+  documento: string | null
+  compania: string | null
+  numeroPoliza: string | null
+  patente: string | null
+  sucursal: string | null
+  /** Las cuotas que debe desde `PRIMER_MES_DE_DEUDORES`, de la más vieja a la más nueva. */
+  cuotas: CuotaAdeudada[]
+  /** Suma de los montos de las cuotas; `null` si alguna no tiene monto. */
+  total: number | null
+}
+
+export interface ListaDeDeudoresDelMes {
+  periodo: string
+  deudores: DeudorDelMes[]
+}
+
 /** Un pago adelantado que espera a una fila de la planilla (ver `FilaCartera.pagoAdelantado`). */
 export interface PagoAdelantadoDeFila {
   pagoId: number

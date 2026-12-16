@@ -8,6 +8,7 @@ import {
   cerrarMes,
   darDeBaja,
   deshacerBaja,
+  deudoresDelMes,
   editarCelda,
   marcarAvisado,
   planillaDelMes,
@@ -461,6 +462,38 @@ test('los meses van encadenados: la fila del mes nuevo trae lo que la póliza de
   const pagada = registrarPago(rodriguez.filaId, { fecha: '2026-09-15', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
   assert.equal(pagada.pagoRegistrado, true)
   assert.deepEqual(pagada.deudaAnterior.map((c) => c.periodo), ['2026-08'])
+})
+
+test('deudoresDelMes lista a los que dejaron impago el mes anterior', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  const septiembre = planillaDelMes('2026-09')
+  const lista = deudoresDelMes('2026-09', { hoy: '2026-09-20', desde: '2026-08' })
+  assert.equal(lista.periodo, '2026-09')
+  const suarez = lista.deudores.find((d) => d.nombre === CLIENTES.suarez.nombre)
+  const rodriguez = lista.deudores.find((d) => d.nombre === CLIENTES.rodriguez.nombre)
+  assert.ok(suarez && rodriguez)
+  assert.deepEqual(suarez.cuotas.map((c) => c.periodo), ['2026-08'])
+  assert.deepEqual(rodriguez.cuotas.map((c) => c.periodo), ['2026-08'])
+  assert.equal(suarez.filaId, buscar(septiembre.filas, CLIENTES.suarez.nombre).filaId)
+  assert.ok(!lista.deudores.some((d) => d.nombre === CLIENTES.martinez.nombre), 'el débito automático no es deudor')
+  assert.ok(!lista.deudores.some((d) => d.nombre === CLIENTES.gonzalez.nombre), 'el que pagó no es deudor')
+})
+
+test('deudoresDelMes: con el límite de noviembre 2026 no aparece lo viejo', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  assert.deepEqual(deudoresDelMes('2026-09', { hoy: '2026-09-20' }).deudores, [])
+})
+
+test('deudoresDelMes: un deudor dado de baja sale de la lista', async () => {
+  await carteraDePrueba()
+  cerrarMes(DANIEL)
+  const opciones = { hoy: '2026-09-20', desde: '2026-08' }
+  const suarez = deudoresDelMes('2026-09', opciones).deudores.find((d) => d.nombre === CLIENTES.suarez.nombre)
+  assert.ok(suarez)
+  darDeBaja(suarez.filaId, { motivo: 'OTRO', nota: '' }, DANIEL)
+  assert.ok(!deudoresDelMes('2026-09', opciones).deudores.some((d) => d.nombre === CLIENTES.suarez.nombre))
 })
 
 test('un mes cerrado sigue siendo de lectura y escritura para un administrador, y de sólo lectura para un empleado', async () => {
