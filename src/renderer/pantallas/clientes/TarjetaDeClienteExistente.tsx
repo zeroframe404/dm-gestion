@@ -6,6 +6,7 @@
 // terminar agregándole la póliza a la persona equivocada.
 import type { ReactNode } from 'react'
 import { nombresParecidos } from '../../../shared/lecturaDePoliza'
+import { antiguedadDeDeuda, hoyLocal } from '../../../shared/semaforo'
 import type { FilaCliente } from '../../../shared/tipos'
 import { Alerta, Etiqueta } from '../../componentes/ui'
 
@@ -37,6 +38,7 @@ export function TarjetaDeClienteExistente({ cliente, nombreDelPdf }: { cliente: 
             {cliente.conDeuda && (
               <span className="ml-2">
                 <Etiqueta tono="peligro">Con deuda</Etiqueta>
+                <span className="ml-1.5 text-xs text-slate-500">{antiguedadDeDeuda(cliente.deudaDesde, hoyLocal())}</span>
               </span>
             )}
           </Dato>
