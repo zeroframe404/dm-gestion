@@ -9,6 +9,7 @@ import {
   calcularAlerta,
   cuotasDeDeudor,
   fechaDeVencimiento,
+  hoyLocal,
   nombreDePeriodo,
   NOMBRE_COLOR,
   ORDEN_COLORES,
@@ -249,17 +250,24 @@ const FILTROS_VACIOS: Filtros = {
 
 const claveDeudoresVistos = (usuarioId: number) => `dm-deudores-vistos:${usuarioId}`
 
-function deudoresVistos(usuarioId: number): string | null {
+/** Cada cuántos días vuelve a avisar mientras queden deudores sin resolver. */
+const DIAS_ENTRE_AVISOS_DE_DEUDORES = 7
+
+/** Se guarda «período|fecha»: el mes en que se vio y el día. Un valor viejo (sólo el período) cuenta como visto ese mes, sin fecha. */
+function hayQueAvisarDeDeudores(usuarioId: number, periodo: string, hoy: string): boolean {
   try {
-    return localStorage.getItem(claveDeudoresVistos(usuarioId))
+    const [vistoPeriodo, vistoFecha] = (localStorage.getItem(claveDeudoresVistos(usuarioId)) ?? '').split('|')
+    if (vistoPeriodo !== periodo || !vistoFecha) return true
+    const dias = (Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${vistoFecha}T00:00:00Z`)) / 86_400_000
+    return !(dias < DIAS_ENTRE_AVISOS_DE_DEUDORES)
   } catch {
-    return null
+    return true
   }
 }
 
 function guardarDeudoresVistos(usuarioId: number, periodo: string) {
   try {
-    localStorage.setItem(claveDeudoresVistos(usuarioId), periodo)
+    localStorage.setItem(claveDeudoresVistos(usuarioId), `${periodo}|${hoyLocal()}`)
   } catch {
     // Sin almacenamiento: el cartel volverá a aparecer, no pasa nada grave.
   }
@@ -468,12 +476,21 @@ export function PlanillaDelMes() {
   const puedeVerDeudores = usuario.rol !== 'EMPLEADO' && puedeEditarCartera
   useEffect(() => {
     if (!periodoDeHoy || !esMesMasNuevo || !puedeVerDeudores) return
-    if (deudoresVistos(usuario.id) === periodoDeHoy) return
+    if (!hayQueAvisarDeDeudores(usuario.id, periodoDeHoy, hoyLocal())) return
     let vigente = true
     void window.dm.cartera.deudoresDelMes(periodoDeHoy).then((resultado) => {
       if (!vigente || !resultado.ok || resultado.datos.deudores.length === 0) return
       setDeudores(resultado.datos.deudores)
       setVerDeudores(true)
+      // Además del cartel, una notificación del sistema por si la ventana está atrás.
+      try {
+        const cuantos = resultado.datos.deudores.length
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'denied') {
+          new Notification('Deudas sin resolver', { body: `${cuantos} ${cuantos === 1 ? 'póliza sigue' : 'pólizas siguen'} con cuotas impagas de meses anteriores. Revisalas en Cartera.`, silent: true })
+        }
+      } catch {
+        // Sin notificaciones del sistema: queda el cartel.
+      }
     })
     return () => {
       vigente = false

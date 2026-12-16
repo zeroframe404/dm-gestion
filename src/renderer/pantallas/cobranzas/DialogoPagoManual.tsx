@@ -335,6 +335,7 @@ const SIN_CLIENTE: FilaCliente = {
   polizasActivas: 0,
   vehiculos: 0,
   conDeuda: false,
+  deudaDesde: null,
   companias: [],
   estado: 'SIN POLIZAS',
 }
