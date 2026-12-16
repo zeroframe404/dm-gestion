@@ -30,7 +30,7 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
-    version: '18.1.18',
+    version: '18.1.22',
     fecha: '2026-12-16',
     cambios: [
       { tipo: 'agregado', texto: 'Clientes: en «Activos con deuda», debajo de «Con deuda», ahora dice desde cuándo debe («Debe hace 3 días», «Debe hace 2 meses»), contado desde el vencimiento de la cuota más vieja que no pagó. Si la cuota todavía no venció, dice cuándo vence. Lo mismo se ve en la ficha del cliente.' },
