@@ -754,7 +754,7 @@ export function PlanillaDelMes() {
             Actualizar
           </Boton>
           {puedeDeshacerCierre && datos.periodos.length > 1 && datos.periodos[0]?.periodo === datos.periodo && (
-            <Boton escribe icono="cerrar" onClick={() => setDeshaciendoCierre(true)} title="Vuelve atrás el último «Cerrar mes» si todavía no se cargó nada en el mes nuevo">
+            <Boton escribe icono="cerrar" onClick={() => setDeshaciendoCierre(true)} title="Vuelve atrás la última apertura de mes si todavía no se cargó nada en el mes nuevo">
               Deshacer cierre
             </Boton>
           )}
