@@ -1125,6 +1125,8 @@ export interface Canales {
   'miLink:actualizarSolicitud': (id: string, cambios: { estado?: EstadoDeSolicitud; nota?: string }) => Resultado<SolicitudDeMiLink>
   'miLink:denuncias': (filtros: FiltrosDeMiLink) => Resultado<DenunciaDeMiLink[]>
   'miLink:actualizarDenuncia': (id: string, cambios: { estado?: EstadoDeDenuncia; nota?: string }) => Resultado<DenunciaDeMiLink>
+  /** Borra una denuncia (y sus adjuntos) del servidor. No se puede deshacer. */
+  'miLink:eliminarDenuncia': (id: string) => Resultado<void>
   /** Baja el adjunto de una denuncia a una carpeta temporal y lo abre con el programa del sistema. */
   'miLink:abrirArchivo': (archivo: ArchivoDeDenuncia) => Resultado<void>
   /** `usuario`: '' = la sucursal de trabajo, 'todos' o el nombre de otra sucursal (sólo el superadministrador). */

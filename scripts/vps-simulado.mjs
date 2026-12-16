@@ -1766,6 +1766,20 @@ export class VpsSimulado {
       return responder(200, { denuncia: this.denunciaDeMiLinkParaLaApp(fila) })
     }
 
+    const borrado = /^\/api\/dmg\/mi-link\/denuncias\/([^/]+)$/.exec(ruta)
+    if (metodo === 'DELETE' && borrado) {
+      const id = decodeURIComponent(borrado[1]).toLowerCase()
+      const posicion = this.denunciasDeMiLink.findIndex((cada) => cada.id === id)
+      if (posicion < 0) return responder(404, { error: 'Esa denuncia no existe.' })
+      const fila = this.denunciasDeMiLink[posicion]
+      if (fila.usuarioClave !== actor.clave && actor.rol !== 'ADMIN' && actor.rol !== 'SUPER_ADMIN') {
+        return responder(403, { error: 'Solo la persona dueña de la página o un administrador pueden hacer esto.' })
+      }
+      this.denunciasDeMiLink.splice(posicion, 1)
+      for (const [idArchivo, guardado] of this.archivosDeMiLink) if (guardado.denunciaId === id) this.archivosDeMiLink.delete(idArchivo)
+      return responder(200, { ok: true })
+    }
+
     const archivo = /^\/api\/dmg\/mi-link\/archivos\/([^/]+)$/.exec(ruta)
     if (metodo === 'GET' && archivo) {
       const guardado = this.archivosDeMiLink.get(decodeURIComponent(archivo[1]).toLowerCase())

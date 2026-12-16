@@ -44,7 +44,7 @@ export function Siniestros() {
   const usuarios = useUsuariosDeMiLink(veTodo)
   const [borrador, setBorrador] = useState<FiltrosDeMiLink>(filtrosVaciosDeMiLink)
   const [aplicados, setAplicados] = useState<FiltrosDeMiLink>(filtrosVaciosDeMiLink)
-  const { filas, cargando, error, recargar, reemplazar } = useListadoDeMiLink(window.dm.miLink.denuncias, aplicados)
+  const { filas, cargando, error, recargar, reemplazar, quitar } = useListadoDeMiLink(window.dm.miLink.denuncias, aplicados)
   const [abierta, setAbierta] = useState<DenunciaDeMiLink | null>(null)
   const [aviso, setAviso] = useState<{ tono: 'exito' | 'error'; texto: string } | null>(null)
   const [exportando, setExportando] = useState(false)
@@ -194,6 +194,11 @@ export function Siniestros() {
           alGuardar={(actualizada) => {
             reemplazar(actualizada)
             setAbierta(actualizada)
+          }}
+          alEliminar={(borrada) => {
+            setAbierta(null)
+            quitar(borrada.id)
+            setAviso({ tono: 'exito', texto: `Se eliminó la denuncia #${borrada.numero}.` })
           }}
         />
       )}

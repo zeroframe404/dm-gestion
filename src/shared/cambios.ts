@@ -30,6 +30,13 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.18',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Mi tienda → Denuncias: al abrir una denuncia hay un botón «Eliminar denuncia». Pide confirmación y la borra para todas las sucursales, junto con sus fotos y PDF. No se puede deshacer. Requiere que el servidor esté actualizado.' },
+    ],
+  },
+  {
     version: '18.1.16',
     fecha: '2026-12-16',
     cambios: [

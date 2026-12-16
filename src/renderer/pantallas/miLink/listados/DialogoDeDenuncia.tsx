@@ -18,6 +18,8 @@ interface Props {
   denuncia: DenunciaDeMiLink
   alCerrar: () => void
   alGuardar: (denuncia: DenunciaDeMiLink) => void
+  /** Después de borrarla del servidor: la pantalla la saca del listado. */
+  alEliminar: (denuncia: DenunciaDeMiLink) => void
 }
 
 /** «2,4 MB», «380 KB»: lo justo para saber si conviene abrirlo con datos del celular compartidos. */
@@ -26,12 +28,14 @@ function tamanoLegible(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('es-AR')} KB`
 }
 
-export function DialogoDeDenuncia({ denuncia, alCerrar, alGuardar }: Props) {
+export function DialogoDeDenuncia({ denuncia, alCerrar, alGuardar, alEliminar }: Props) {
   const { puedeEditar } = usePermisos()
   const editable = puedeEditar('miLink')
   const [estado, setEstado] = useState<EstadoDeDenuncia>(denuncia.estado)
   const [nota, setNota] = useState(denuncia.nota)
   const [guardando, setGuardando] = useState(false)
+  const [confirmandoBorrado, setConfirmandoBorrado] = useState(false)
+  const [eliminando, setEliminando] = useState(false)
   const [abriendo, setAbriendo] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<{ tono: 'exito' | 'error'; texto: string } | null>(null)
 
@@ -55,6 +59,19 @@ export function DialogoDeDenuncia({ denuncia, alCerrar, alGuardar }: Props) {
     alGuardar(resultado.datos)
   }
 
+  const eliminar = async () => {
+    setEliminando(true)
+    setMensaje(null)
+    const resultado = await window.dm.miLink.eliminarDenuncia(denuncia.id)
+    setEliminando(false)
+    if (!resultado.ok) {
+      setConfirmandoBorrado(false)
+      setMensaje({ tono: 'error', texto: resultado.error })
+      return
+    }
+    alEliminar(denuncia)
+  }
+
   // El archivo se baja del VPS a una carpeta temporal y se abre ahí: puede tardar con una foto grande,
   // así que el botón muestra que está trabajando.
   const abrir = async (archivo: ArchivoDeDenuncia) => {
@@ -74,7 +91,12 @@ export function DialogoDeDenuncia({ denuncia, alCerrar, alGuardar }: Props) {
       alCerrar={alCerrar}
       pie={
         <>
-          <Boton onClick={alCerrar} disabled={guardando}>
+          {editable && !confirmandoBorrado && (
+            <Boton variante="peligro" icono="basura" escribe disabled={guardando} onClick={() => setConfirmandoBorrado(true)}>
+              Eliminar denuncia
+            </Boton>
+          )}
+          <Boton onClick={alCerrar} disabled={guardando || eliminando}>
             Cerrar
           </Boton>
           {editable && (
@@ -87,6 +109,21 @@ export function DialogoDeDenuncia({ denuncia, alCerrar, alGuardar }: Props) {
     >
       <div className="flex flex-col gap-5">
         {mensaje && <Alerta tono={mensaje.tono}>{mensaje.texto}</Alerta>}
+
+        {confirmandoBorrado && (
+          <Alerta tono="error">
+            <p className="font-semibold">¿Eliminar la denuncia #{denuncia.numero}?</p>
+            <p className="mt-1">Se borra del servidor junto con sus fotos y PDF, para todas las sucursales. No se puede deshacer.</p>
+            <div className="mt-3 flex gap-2">
+              <Boton variante="peligro" icono="basura" escribe cargando={eliminando} onClick={() => void eliminar()}>
+                Sí, eliminar
+              </Boton>
+              <Boton disabled={eliminando} onClick={() => setConfirmandoBorrado(false)}>
+                No, conservar
+              </Boton>
+            </div>
+          </Alerta>
+        )}
 
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <Dato etiqueta="Cliente">{denuncia.nombre}</Dato>

@@ -16,6 +16,7 @@ import {
   actualizarSolicitudDeMiLink,
   bajarArchivoDeMiLink,
   denunciasDeMiLink,
+  eliminarDenunciaDeMiLink,
   direccionLibreDeMiLink,
   direccionParaAbrir,
   guardarMiLink,
@@ -350,6 +351,21 @@ test('denuncias: el listado con sus adjuntos y bajar uno a la carpeta temporal',
     // El adjunto de otra persona no lo baja un empleado.
     const otra = simulador.sembrarMiLink({ denuncias: [{ usuarioClave: 'sucursal-daniel', archivos: [{ contenido: 'PDF' }] }] }).denuncias[0]!
     await rechaza(bajarArchivoDeMiLink(MARIA, otra.archivos[0]!, carpeta), /dueña de la página o un administrador/)
+  })
+})
+
+test('denuncias: eliminar una borra la denuncia y sus adjuntos; la de otra persona no', async () => {
+  await conSimulador(async (simulador) => {
+    const { denuncias } = simulador.sembrarMiLink({
+      denuncias: [
+        { usuarioClave: 'sucursal-lanus', archivos: [{ contenido: 'JPEG' }] },
+        { usuarioClave: 'sucursal-daniel', archivos: [{ contenido: 'PDF' }] },
+      ],
+    })
+    await rechaza(eliminarDenunciaDeMiLink(MARIA, denuncias[1]!.id), /dueña de la página o un administrador/)
+    await eliminarDenunciaDeMiLink(MARIA, denuncias[0]!.id)
+    assert.equal((await denunciasDeMiLink(MARIA, filtrosVaciosDeMiLink())).length, 0)
+    await rechaza(eliminarDenunciaDeMiLink(MARIA, denuncias[0]!.id), /Esa denuncia no existe/)
   })
 })
 

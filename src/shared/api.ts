@@ -529,6 +529,7 @@ export interface ApiDm {
     actualizarSolicitud: Remota<'miLink:actualizarSolicitud'>
     denuncias: Remota<'miLink:denuncias'>
     actualizarDenuncia: Remota<'miLink:actualizarDenuncia'>
+    eliminarDenuncia: Remota<'miLink:eliminarDenuncia'>
     abrirArchivo: Remota<'miLink:abrirArchivo'>
     metricas: Remota<'miLink:metricas'>
     abrirPagina: Remota<'miLink:abrirPagina'>

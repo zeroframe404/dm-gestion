@@ -351,6 +351,7 @@ import {
   actualizarDenunciaDeMiLink,
   actualizarSolicitudDeMiLink,
   denunciasDeMiLink,
+  eliminarDenunciaDeMiLink,
   direccionLibreDeMiLink,
   guardarMiLink,
   metricasDeMiLink,
@@ -2558,6 +2559,7 @@ export function registrarIpc(): void {
   manejar('miLink:actualizarDenuncia', async (id, cambios) =>
     exito(await actualizarDenunciaDeMiLink(exigirEdicion('miLink'), id, cambios)),
   )
+  manejar('miLink:eliminarDenuncia', async (id) => exito(await eliminarDenunciaDeMiLink(exigirEdicion('miLink'), id)))
   manejar('miLink:abrirArchivo', async (archivo) => exito(await abrirArchivoDeMiLink(exigirVista('miLink'), archivo)))
   manejar('miLink:metricas', async (dias, usuario) => exito(await metricasDeMiLink(exigirVista('miLink'), dias, usuario)))
   manejar('miLink:abrirPagina', async (url) => {
