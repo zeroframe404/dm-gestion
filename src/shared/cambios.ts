@@ -30,6 +30,15 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.19',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Asistente con IA: nuevo permiso «IA avanzada» (Administración → Permisos, en los roles de administrador). Con él la IA puede proponer agregar, modificar y eliminar datos (tareas, notas, leads, contactos de clientes, siniestros) y armar PDF y Excel descargables. Nada se hace solo: aparece una tarjeta con el detalle y hay que apretar «Confirmar». El superadministrador la tiene siempre; un usuario, nunca.' },
+      { tipo: 'agregado', texto: 'Asistente con IA: ahora cualquier usuario puede pedirle que consulte la API de Galeno (traer una póliza o un listado) y que arme gráficos y tableros interactivos en el chat. Esos gráficos no se pueden descargar.' },
+      { tipo: 'agregado', texto: 'Administración → Registro de la IA (sólo superadministrador): queda todo lo que cada persona le preguntó a la IA, lo que contestó y los cambios que propuso, con lo que se decidió. Se puede filtrar por persona, texto, fechas y tipo.' },
+    ],
+  },
+  {
     version: '18.1.16',
     fecha: '2026-12-16',
     cambios: [

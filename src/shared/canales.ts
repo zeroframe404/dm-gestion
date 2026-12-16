@@ -41,7 +41,7 @@ import type { MatrizPermisos } from './permisos'
 import type { Catalogos } from './catalogos'
 import type { Marca } from './marca'
 import type { EstadoDeLicencia, PuestoOcupado } from './licencia'
-import type { EstadoDelAsistente, PreguntaAlAsistente, RespuestaDelAsistente } from './asistente'
+import type { EstadoDelAsistente, FiltrosDelRegistroDeIa, PedidoDeResolverAccion, PreguntaAlAsistente, RegistroDeIa, RespuestaDelAsistente, ResultadoDeAccion } from './asistente'
 import type {
   EstadoDeApisDeAsegurados,
   FilaDeAsegurado,
@@ -1292,6 +1292,8 @@ export interface Canales {
   /** Si está listo. Lo pide cualquiera con sesión; sin ningún secreto adentro. */
   'asistente:estado': () => Resultado<EstadoDelAsistente>
   'asistente:preguntar': (pregunta: PreguntaAlAsistente) => Resultado<RespuestaDelAsistente>
+  'asistente:resolverAccion': (pedido: PedidoDeResolverAccion) => Resultado<ResultadoDeAccion>
+  'asistente:registro': (filtros: FiltrosDelRegistroDeIa) => Resultado<RegistroDeIa>
   /** Sólo el superadministrador: carga la clave de Anthropic y la manda al VPS para las demás computadoras. */
   'asistente:guardarClave': (claveApi: string) => Resultado<EstadoDelAsistente>
   'asistente:borrarClave': () => Resultado<EstadoDelAsistente>

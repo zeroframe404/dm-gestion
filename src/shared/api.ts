@@ -670,6 +670,8 @@ export interface ApiDm {
   asistente: {
     estado: Remota<'asistente:estado'>
     preguntar: Remota<'asistente:preguntar'>
+    resolverAccion: Remota<'asistente:resolverAccion'>
+    registro: Remota<'asistente:registro'>
     guardarClave: Remota<'asistente:guardarClave'>
     borrarClave: Remota<'asistente:borrarClave'>
   }

@@ -2159,6 +2159,29 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX IF NOT EXISTS idx_cotizaciones_hechas_subida ON cotizaciones_hechas (subida);
     `,
   },
+  {
+    version: 43,
+    descripcion: 'Registro de la IA: lo que se habló con el asistente, hasta que sube al VPS',
+    // La copia de ESTA computadora de cada pregunta y cada acción de la IA; `subida` dice si ya llegó al
+    // VPS (ver registroDeIa.ts). Se sigue el mismo camino que `cotizaciones_hechas`.
+    sql: `
+      CREATE TABLE IF NOT EXISTS ia_registro (
+        id TEXT PRIMARY KEY,
+        tipo TEXT NOT NULL,
+        conversacion_id TEXT NOT NULL DEFAULT '',
+        usuario_clave TEXT NOT NULL,
+        usuario_nombre TEXT NOT NULL DEFAULT '',
+        rol TEXT NOT NULL,
+        sucursal TEXT NOT NULL DEFAULT '',
+        creado_en TEXT NOT NULL,
+        texto TEXT NOT NULL DEFAULT '',
+        respuesta TEXT NOT NULL DEFAULT '',
+        detalle TEXT NOT NULL DEFAULT '[]',
+        subida INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_ia_registro_subida ON ia_registro (subida);
+    `,
+  },
 ]
 
 export function ejecutarMigraciones(db: Database): void {

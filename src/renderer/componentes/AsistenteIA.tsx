@@ -1,6 +1,7 @@
 // El asistente con IA: el círculo de abajo a la derecha, en cualquier pantalla.
 //
-// Contesta consultas sobre los datos del programa y sugiere qué hacer, sin tocar nada: es sólo de lectura.
+// Contesta consultas sobre los datos del programa y sugiere qué hacer. Con la «IA avanzada» también puede
+// PROPONER cambios y archivos: aparecen como una tarjeta y no se hace nada hasta que la persona confirma.
 // Lo que la IA llega a ver lo decide el proceso principal (servicios/asistente.ts) con los mismos permisos
 // de cada pantalla; acá sólo se dibuja la conversación. La historia completa (con lo que consultó) vive en
 // el proceso principal: la pantalla guarda sólo el texto para mostrarlo.
@@ -8,9 +9,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import {
   LARGO_MAXIMO_DE_LA_PREGUNTA,
   NOMBRE_DEL_ESFUERZO,
+  type AccionPropuesta,
   type EsfuerzoDelAsistente,
   type EstadoDelAsistente,
+  type ResultadoDeAccion,
+  type VisualDelAsistente,
 } from '../../shared/asistente'
+import { VisualDelChat } from './VisualesDelAsistente'
 import { Icono } from './Icono'
 import { Alerta, Boton, CampoClave, cx } from './ui'
 
@@ -20,7 +25,14 @@ interface Mensaje {
   esfuerzo?: EsfuerzoDelAsistente
   consultas?: string[]
   error?: boolean
+  visuales?: VisualDelAsistente[]
+  acciones?: AccionPropuesta[]
 }
+
+/** Cómo va cada tarjeta de acción: sin decidir, en curso o resuelta. */
+type SituacionDeAccion = { estado: 'esperando' | 'enCurso' } | (ResultadoDeAccion & { estado: ResultadoDeAccion['estado'] })
+
+const ROTULO_DE_TIPO: Record<AccionPropuesta['tipo'], string> = { agregar: 'Agregar', modificar: 'Modificar', eliminar: 'Eliminar', archivo: 'Archivo' }
 
 const SUGERENCIAS = [
   '¿Cuántos clientes activos con deuda hay?',
@@ -55,6 +67,7 @@ export function AsistenteIA() {
   const [conversacionId, setConversacionId] = useState<string | null>(null)
   const [pregunta, setPregunta] = useState('')
   const [pensando, setPensando] = useState(false)
+  const [situaciones, setSituaciones] = useState<Record<string, SituacionDeAccion>>({})
   const fondo = useRef<HTMLDivElement>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
 
@@ -83,10 +96,23 @@ export function AsistenteIA() {
     setPensando(false)
     if (r.ok) {
       setConversacionId(r.datos.conversacionId)
-      setMensajes((previos) => [...previos, { de: 'asistente', texto: r.datos.texto, esfuerzo: r.datos.esfuerzo, consultas: r.datos.consultas }])
+      setMensajes((previos) => [
+        ...previos,
+        { de: 'asistente', texto: r.datos.texto, esfuerzo: r.datos.esfuerzo, consultas: r.datos.consultas, visuales: r.datos.visuales, acciones: r.datos.acciones },
+      ])
     } else {
       setMensajes((previos) => [...previos, { de: 'asistente', texto: r.error, error: true }])
     }
+  }
+
+  async function resolver(accion: AccionPropuesta, confirmar: boolean) {
+    if (!conversacionId) return
+    setSituaciones((previas) => ({ ...previas, [accion.id]: { estado: 'enCurso' } }))
+    const r = await window.dm.asistente.resolverAccion({ conversacionId, accionId: accion.id, confirmar })
+    setSituaciones((previas) => ({
+      ...previas,
+      [accion.id]: r.ok ? r.datos : { accionId: accion.id, estado: 'fallo', texto: r.error },
+    }))
   }
 
   function alTeclear(evento: KeyboardEvent<HTMLTextAreaElement>) {
@@ -100,6 +126,7 @@ export function AsistenteIA() {
     setMensajes([])
     setConversacionId(null)
     setPregunta('')
+    setSituaciones({})
   }
 
   const listo = estado?.configurado === true
@@ -117,7 +144,9 @@ export function AsistenteIA() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-sm font-semibold text-slate-900">Asistente IA</div>
-              <div className="text-xs text-slate-500">Sólo consulta: no modifica nada</div>
+              <div className="text-xs text-slate-500">
+                {estado?.iaAvanzada ? 'IA avanzada: propone cambios y vos confirmás' : 'Sólo consulta: no modifica nada'}
+              </div>
             </div>
             {listo && !configurando && mensajes.length > 0 && (
               <button type="button" onClick={nueva} className="rounded-md px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100" title="Empezar una conversación nueva">
@@ -185,6 +214,10 @@ export function AsistenteIA() {
                       >
                         {m.error ? m.texto : conFormato(m.texto)}
                       </div>
+                      {m.visuales?.map((v, k) => <VisualDelChat key={k} visual={v} />)}
+                      {m.acciones?.map((a) => (
+                        <TarjetaDeAccion key={a.id} accion={a} situacion={situaciones[a.id] ?? { estado: 'esperando' }} alResolver={(ok) => void resolver(a, ok)} />
+                      ))}
                       {m.esfuerzo && (
                         <div className="px-1 text-[11px] text-slate-500">
                           Esfuerzo: {NOMBRE_DEL_ESFUERZO[m.esfuerzo]}
@@ -243,6 +276,56 @@ export function AsistenteIA() {
   )
 }
 
+function TarjetaDeAccion({
+  accion,
+  situacion,
+  alResolver,
+}: {
+  accion: AccionPropuesta
+  situacion: SituacionDeAccion
+  alResolver: (confirmar: boolean) => void
+}) {
+  const resuelta = situacion.estado === 'hecha' || situacion.estado === 'cancelada' || situacion.estado === 'fallo'
+  const peligrosa = accion.tipo === 'eliminar'
+  return (
+    <div className={cx('space-y-2 rounded-xl border px-3 py-2 text-sm', peligrosa ? 'border-red-300 bg-red-50' : 'border-amber-300 bg-amber-50')}>
+      <div className="flex items-start gap-2">
+        <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', peligrosa ? 'bg-red-600 text-white' : 'bg-amber-500 text-white')}>
+          {ROTULO_DE_TIPO[accion.tipo]}
+        </span>
+        <div className="min-w-0 flex-1 font-semibold text-slate-900">{accion.titulo}</div>
+      </div>
+      {accion.detalle.length > 0 && (
+        <ul className="list-disc space-y-0.5 pl-5 text-xs text-slate-700">
+          {accion.detalle.map((d, i) => (
+            <li key={i}>{d}</li>
+          ))}
+        </ul>
+      )}
+      {resuelta ? (
+        <div
+          className={cx(
+            'text-xs font-semibold',
+            situacion.estado === 'hecha' ? 'text-green-700' : situacion.estado === 'cancelada' ? 'text-slate-500' : 'text-red-700',
+          )}
+        >
+          {situacion.estado === 'hecha' ? '✔ ' : situacion.estado === 'cancelada' ? '✖ ' : '⚠ '}
+          {'texto' in situacion ? situacion.texto : ''}
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <Boton variante={peligrosa ? 'peligro' : 'primario'} onClick={() => alResolver(true)} cargando={situacion.estado === 'enCurso'}>
+            Confirmar
+          </Boton>
+          <Boton variante="secundario" onClick={() => alResolver(false)} disabled={situacion.estado === 'enCurso'}>
+            Cancelar
+          </Boton>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ConfiguracionDeLaClave({ estado, alGuardar }: { estado: EstadoDelAsistente; alGuardar: (estado: EstadoDelAsistente) => void }) {
   const [clave, setClave] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -292,7 +375,7 @@ function ConfiguracionDeLaClave({ estado, alGuardar }: { estado: EstadoDelAsiste
       </div>
       <p className="text-xs text-slate-500">
         Qué puede ver: lo mismo que la persona que pregunta, según su rol y sus permisos. Nunca ve claves, usuarios, permisos ni configuración, y a
-        los usuarios no les muestra la plata de la agencia (sólo la de su sucursal). No puede modificar nada.
+        los usuarios no les muestra la plata de la agencia (sólo la de su sucursal). Sin la «IA avanzada» (Administración → Permisos) no modifica nada; con ella, propone y la persona confirma cada cambio.
       </p>
     </div>
   )

@@ -27,6 +27,7 @@ import { Correo } from './Correo'
 import { Permisos } from './Permisos'
 import { RedesSociales } from './RedesSociales'
 import { RegistroDeMensajes } from './RegistroDeMensajes'
+import { RegistroDeLaIa } from './RegistroDeLaIa'
 import { alPedirSeccion, tomarSeccionPedida } from './seccionPedida'
 import { ServidorVps } from './ServidorVps'
 import { Sincronizacion } from './Sincronizacion'
@@ -44,6 +45,7 @@ type IdSeccion =
   | 'ciberseguridad'
   | 'licencia'
   | 'registromensajes'
+  | 'registroia'
   | 'marca'
   | 'catalogos'
   | 'companias'
@@ -88,6 +90,8 @@ export function Administracion() {
       // El registro del chat interno: todo lo que se dijo, incluidas las conversaciones en las que el
       // superadministrador no está y los mensajes que alguien borró.
       lista.push({ id: 'registromensajes', nombre: 'Registro de mensajes', icono: 'mensaje', ayuda: 'administracion.registromensajes' })
+      // Lo mismo, pero de lo que se habló con la IA del programa.
+      lista.push({ id: 'registroia', nombre: 'Registro de la IA', icono: 'chispa', ayuda: 'administracion.registroia' })
     }
     // Compañías la ve todo el equipo: los días de cobertura financiera de cada compañía son los que
     // decidieron el color de la fila que el mostrador tiene delante, y saber si una renueva sola o a
@@ -157,6 +161,7 @@ export function Administracion() {
         {seccion === 'ciberseguridad' && <Ciberseguridad />}
         {seccion === 'licencia' && <Licencia />}
         {seccion === 'registromensajes' && <RegistroDeMensajes />}
+        {seccion === 'registroia' && <RegistroDeLaIa />}
         {seccion === 'companias' && <Companias />}
         {seccion === 'impresora' && <Impresora />}
         {seccion === 'correo' && <Correo />}

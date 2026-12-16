@@ -2,6 +2,7 @@
 // `FuenteHoja` que usaba Google Sheets, contra los endpoints /api/dmg del servidor de
 // dmartinezseguros.com: el importador y el motor de sincronización no cambian nada.
 // Sólo corre en el proceso principal, igual que la fuente de Google.
+import type { EntradaDelRegistroDeIa } from '../../shared/asistente'
 import type {
   EstadoBaseVps,
   EstadoDeGalenoNovedades as EstadoDeGalenoVps,
@@ -882,6 +883,36 @@ export class FuenteVps implements FuenteHoja, AlmacenDeAdjuntos {
       { reintentarSinRespuesta: false },
     )) as { cotizaciones?: CotizacionRegistradaVps[] }
     return Array.isArray(datos?.cotizaciones) ? datos.cotizaciones : []
+  }
+
+  // --- Registro de lo que se habla con la IA ----------------------------------
+  //
+  // Cada computadora anota lo suyo y sube lo pendiente; el superadministrador lo lee de todas (ver registroDeIa.ts).
+
+  /** Idempotente: el id lo pone esta computadora, repetirlo no duplica. */
+  async registrarEntradasDeIa(entradas: EntradaDelRegistroDeIa[]): Promise<void> {
+    await this.pedir('registrar lo que se habló con la IA', 'POST', '/api/dmg/ia/registro', { entradas }, { reintentarSinRespuesta: false })
+  }
+
+  async leerRegistroDeIa(
+    actorRol: string,
+    filtros: { usuario?: string; texto?: string; desde?: string; hasta?: string; tipo?: string; pagina: number; porPagina: number },
+  ): Promise<{ renglones: EntradaDelRegistroDeIa[]; total: number; pagina: number; porPagina: number; personas: Array<{ clave: string; nombre: string }> }> {
+    const parametros = new URLSearchParams({ actorRol, pagina: String(filtros.pagina), porPagina: String(filtros.porPagina) })
+    for (const campo of ['usuario', 'texto', 'desde', 'hasta', 'tipo'] as const) {
+      const valor = filtros[campo]
+      if (valor) parametros.set(campo, valor)
+    }
+    const datos = (await this.pedir('leer el registro de la IA', 'GET', `/api/dmg/ia/log?${parametros.toString()}`, undefined, {
+      reintentarSinRespuesta: false,
+    })) as { renglones?: EntradaDelRegistroDeIa[]; total?: number; pagina?: number; porPagina?: number; personas?: Array<{ clave: string; nombre: string }> } | null
+    return {
+      renglones: Array.isArray(datos?.renglones) ? datos.renglones : [],
+      total: datos?.total ?? 0,
+      pagina: datos?.pagina ?? filtros.pagina,
+      porPagina: datos?.porPagina ?? filtros.porPagina,
+      personas: Array.isArray(datos?.personas) ? datos.personas : [],
+    }
   }
 
   // --- Catálogo maestro de vehículos -----------------------------------------

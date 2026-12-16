@@ -640,6 +640,8 @@ const api: ApiDm = {
   asistente: {
     estado: () => invocar('asistente:estado'),
     preguntar: (pregunta) => invocar('asistente:preguntar', pregunta),
+    resolverAccion: (pedido) => invocar('asistente:resolverAccion', pedido),
+    registro: (filtros) => invocar('asistente:registro', filtros),
     guardarClave: (claveApi) => invocar('asistente:guardarClave', claveApi),
     borrarClave: () => invocar('asistente:borrarClave'),
   },

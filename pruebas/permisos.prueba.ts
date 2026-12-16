@@ -463,7 +463,7 @@ function conRolCaja(): MatrizPermisos {
   permisos.cobranzas = 'editar'
   permisos.clientes = 'ver'
   matriz.personalizados.push({ id: 'caja', nombre: 'Caja', base: 'EMPLEADO', permisos })
-  matriz.opciones.caja = { puedeSolicitar: true, puedeResolver: false }
+  matriz.opciones.caja = { puedeSolicitar: true, puedeResolver: false, iaAvanzada: false }
   return matriz
 }
 
@@ -570,7 +570,7 @@ async function conPedidosHabilitados(): Promise<void> {
   const matriz = permisosPorDefecto()
   matriz.EMPLEADO.marketing = 'ninguno'
   matriz.EMPLEADO.cobranzas = 'ver'
-  matriz.opciones.EMPLEADO = { puedeSolicitar: true, puedeResolver: false }
+  matriz.opciones.EMPLEADO = { puedeSolicitar: true, puedeResolver: false, iaAvanzada: false }
   await guardarPermisos(matriz, DANIEL)
 }
 
@@ -681,7 +681,7 @@ test('con base compartida los pedidos viajan en usuarios.json y otra computadora
   const almacen = await computadoraPrincipal()
   const matriz = permisosPorDefecto()
   matriz.EMPLEADO.marketing = 'ninguno'
-  matriz.opciones.EMPLEADO = { puedeSolicitar: true, puedeResolver: false }
+  matriz.opciones.EMPLEADO = { puedeSolicitar: true, puedeResolver: false, iaAvanzada: false }
   await guardarPermisos(matriz, actor())
 
   await pedirAutorizacion({ ...MARIA, id: actor().id }, { area: 'marketing', nivel: 'ver', motivo: 'Para el informe' })
