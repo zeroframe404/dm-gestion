@@ -30,6 +30,13 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.15',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'corregido', texto: 'Clientes: un cliente que pagó el mes actual pero debe un mes anterior ya no figura «Al día». Ahora dice «Con deuda», igual que la planilla del mes, que lo muestra como «Debe desde …». Antes Clientes miraba sólo el mes abierto y las dos pantallas se contradecían.' },
+    ],
+  },
+  {
     version: '18.1.14',
     fecha: '2026-12-15',
     cambios: [

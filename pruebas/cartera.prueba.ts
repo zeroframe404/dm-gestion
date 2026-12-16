@@ -461,6 +461,14 @@ test('los meses van encadenados: la fila del mes nuevo trae lo que la póliza de
   const pagada = registrarPago(rodriguez.filaId, { fecha: '2026-09-15', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
   assert.equal(pagada.pagoRegistrado, true)
   assert.deepEqual(pagada.deudaAnterior.map((c) => c.periodo), ['2026-08'])
+
+  // El listado de Clientes dice lo mismo que la planilla: pagar el mes abierto no lo deja «al día»
+  // si arrastra un mes anterior impago. Antes miraba sólo el mes abierto y decía «Al día» mientras la
+  // planilla decía «Debe desde ago».
+  const enClientes = (nombre: string) => listarClientes({ ...SIN_FILTROS, busqueda: nombre }).filas[0]
+  assert.equal(enClientes(CLIENTES.rodriguez.nombre)?.conDeuda, true, 'pagó septiembre pero debe agosto')
+  // Suárez pagó agosto y todavía no septiembre (mes abierto): sigue con deuda, como antes.
+  assert.equal(enClientes(CLIENTES.suarez.nombre)?.conDeuda, true)
 })
 
 test('un mes cerrado sigue siendo de lectura y escritura para un administrador, y de sólo lectura para un empleado', async () => {
