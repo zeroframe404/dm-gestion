@@ -489,7 +489,7 @@ export function mesPendienteDeApertura(): boolean {
 }
 
 /** Para un EMPLEADO: si el mes de hoy no se abrió, no puede cargar nada (ni cobrar). */
-function exigirQueElMesEsteAbierto(): void {
+export function exigirQueElMesEsteAbierto(): void {
   if (mesPendienteDeApertura()) throw new ErrorDeNegocio('El mes todavía no se abrió: esperá a que un administrador lo abra.')
 }
 
@@ -974,6 +974,8 @@ export function prepararAvisoDeCuota(
 ): AvisoPreparado & { marcada: boolean } {
   const cruda = buscarFila(texto(filaId, 'La fila', 1, 64))
   if (exigirAbierto) exigirMesAbierto(cruda.periodo, actor)
+  // La mora avisa cuotas de meses cerrados (sin exigir el mes abierto), pero un EMPLEADO igual espera.
+  if (!exigirAbierto && actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const fila = aFila(cruda, diasCoberturaPorCompania())
 
   const telefono = telefonoParaWhatsapp(fila.telefono)
@@ -1431,6 +1433,8 @@ export function darDeBaja(filaId: string, datos: DatosDeBaja, actor: SesionUsuar
 
 /** Cambia el motivo y la nota de una baja ya hecha (ej.: se anotó «vendió» y en realidad fue falta de pago). */
 export function editarBaja(bajaId: number, datos: DatosDeBaja, actor: SesionUsuario): null {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare('SELECT id, fila_id, periodo, motivo, nota, observaciones, cuota_fila_id FROM bajas WHERE id = ?').get(bajaId) as
     | { id: number; fila_id: string; periodo: string | null; motivo: string | null; nota: string | null; observaciones: string | null; cuota_fila_id: string | null }
     | undefined
@@ -1461,6 +1465,8 @@ export function editarBaja(bajaId: number, datos: DatosDeBaja, actor: SesionUsua
 }
 
 export function deshacerBaja(bajaId: number, actor: SesionUsuario): FilaBaja[] {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare('SELECT * FROM bajas WHERE id = ?').get(bajaId) as
     | { id: number; fila_id: string; pestana: string; cuota_fila_id: string | null; hecha_en_la_app: number; periodo: string | null; poliza_id: number | null; motivo: string | null }
     | undefined
@@ -1514,6 +1520,8 @@ export function deshacerBaja(bajaId: number, actor: SesionUsuario): FilaBaja[] {
  * historial como cualquier otra edición.
  */
 export function reactivarBaja(bajaId: number, actor: SesionUsuario, cambios?: CambiosDeReactivacion): ResultadoDeReactivacion {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare(`${SELECT_BAJAS} WHERE b.id = ?`).get(bajaId) as BajaCruda | undefined
   if (!baja) throw new ErrorDeNegocio('No se encontró esa baja.')
   if (baja.poliza_id === null) {

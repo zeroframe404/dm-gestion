@@ -1,5 +1,5 @@
-import nodeTest from 'node:test'
 // Utilidades comunes a las pruebas: base de datos en memoria y corrida del importador.
+import nodeTest from 'node:test'
 import { inflateRawSync } from 'node:zlib'
 import Database from 'better-sqlite3'
 import type { BaseDeDatos } from '../src/main/db/base'

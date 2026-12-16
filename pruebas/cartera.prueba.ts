@@ -5,6 +5,7 @@ import test from 'node:test'
 import { abrirBaseDeDatos, cerrarBaseDeDatos, type BaseDeDatos } from '../src/main/db/base'
 import {
   bajasDelMes,
+  editarBaja,
   cerrarMes,
   darDeBaja,
   deshacerBaja,
@@ -25,6 +26,7 @@ import {
   marcarRechazosVistos,
   resolverRechazoDesdeLaCampana,
 } from '../src/main/servicios/rechazos'
+import { anularPago as anularPagoDeCaja, avisarMora } from '../src/main/servicios/cobranzas'
 import { listarClientes } from '../src/main/servicios/clientes'
 import { editarCompania, listarCompanias } from '../src/main/servicios/companias'
 import { listarRiesgos } from '../src/main/servicios/riesgos'
@@ -539,6 +541,21 @@ test('un empleado espera al administrador: sin el mes de hoy abierto no puede tr
   assert.throws(() => darDeBaja(gonzalez.filaId, { motivo: 'VENDIO', nota: '' }, MARIA), /todavía no se abrió/)
   // El administrador sí puede trabajar mientras tanto.
   assert.doesNotThrow(() => editarCelda(gonzalez.filaId, 'observaciones', 'ok', DANIEL))
+
+  // Tampoco por las demás vías: bajas, aviso de mora y anular cobros. Los administradores siguen pudiendo.
+  insertarUsuario(db, ANA)
+  const lopez = buscar(planillaDelMes(null).filas, CLIENTES.suarez.nombre)
+  darDeBaja(lopez.filaId, { motivo: 'VENDIO', nota: '' }, DANIEL)
+  const bajaId = (db.prepare('SELECT id FROM bajas ORDER BY id DESC LIMIT 1').get() as { id: number }).id
+  assert.throws(() => editarBaja(bajaId, { motivo: 'OTRO', nota: '' }, MARIA), /todavía no se abrió/)
+  assert.throws(() => deshacerBaja(bajaId, MARIA), /todavía no se abrió/)
+  assert.throws(() => reactivarBaja(bajaId, MARIA), /todavía no se abrió/)
+  assert.throws(() => avisarMora(gonzalez.filaId, MARIA), /todavía no se abrió/)
+  registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, DANIEL)
+  const pagoId = (db.prepare('SELECT id FROM pagos ORDER BY id DESC LIMIT 1').get() as { id: number }).id
+  assert.throws(() => anularPagoDeCaja(pagoId, 'x', MARIA), /todavía no se abrió/)
+  assert.doesNotThrow(() => editarBaja(bajaId, { motivo: 'OTRO', nota: '' }, ANA))
+  assert.doesNotThrow(() => anularPagoDeCaja(pagoId, 'se cargó por error', ANA))
 
   abrirMesesHastaHoy()
   const hoy = planillaDelMes(null, MARIA)
