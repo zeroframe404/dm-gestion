@@ -49,7 +49,7 @@ export const AYUDA_CARTERA_LISTADOS: Record<string, ContenidoDeAyuda> = {
         titulo: 'Qué es esta pantalla',
         parrafos: [
           'Es un listado para consultar la cartera de pólizas. Cada renglón muestra la compañía, el número de póliza con su ramo debajo, el cliente, el riesgo asegurado (por ejemplo el vehículo), la vigencia con la fecha de inicio arriba y la de fin abajo, el estado y el productor.',
-          'El estado se lee con un chip de color: «Vigente» en verde, «Programada» (empieza más adelante) en azul, y otros colores para las que ya no corren. Abrís «Mostrar filtros» para acotar la búsqueda y «Exportar Excel» para bajar lo que filtraste.',
+          'El estado se lee con un chip de color: «Vigente» en verde, «Programada» (empieza más adelante) en azul, y otros colores para las que ya no corren. Los filtros arrancan desplegados (con «Ocultar filtros» los escondés y con «Mostrar filtros» los volvés a abrir) y «Exportar Excel» para bajar lo que filtraste.',
         ],
       },
       {

@@ -1,6 +1,6 @@
 // Tarjeta «Filtros de Búsqueda»: título a la izquierda y, a la derecha, el enlace «Mostrar filtros» /
-// «Ocultar filtros». Plegada por defecto (los listados simples); `abiertoPorDefecto` la deja abierta
-// (Vencimientos, donde el filtro es obligatorio).
+// «Ocultar filtros». Plegada por defecto; `abiertoPorDefecto` la deja abierta (Pólizas, Siniestros,
+// Vencimientos...). Siempre arranca así al entrar: el click del usuario no se recuerda.
 //
 // Uso:
 //   <PanelDeFiltros alBuscar={buscar} alLimpiar={limpiar} buscando={cargando}
