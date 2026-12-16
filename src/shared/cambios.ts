@@ -30,12 +30,20 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
-    version: '18.1.19',
+    version: '18.1.24',
     fecha: '2026-12-16',
     cambios: [
       { tipo: 'agregado', texto: 'Asistente con IA: nuevo permiso «IA avanzada» (Administración → Permisos, en los roles de administrador). Con él la IA puede proponer agregar, modificar y eliminar datos (tareas, notas, leads, contactos de clientes, siniestros) y armar PDF y Excel descargables. Nada se hace solo: aparece una tarjeta con el detalle y hay que apretar «Confirmar». El superadministrador la tiene siempre; un usuario, nunca.' },
       { tipo: 'agregado', texto: 'Asistente con IA: ahora cualquier usuario puede pedirle que consulte la API de Galeno (traer una póliza o un listado) y que arme gráficos y tableros interactivos en el chat. Esos gráficos no se pueden descargar.' },
       { tipo: 'agregado', texto: 'Administración → Registro de la IA (sólo superadministrador): queda todo lo que cada persona le preguntó a la IA, lo que contestó y los cambios que propuso, con lo que se decidió. Se puede filtrar por persona, texto, fechas y tipo.' },
+    ],
+  },
+  {
+    version: '18.1.22',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Clientes: en «Activos con deuda», debajo de «Con deuda», ahora dice desde cuándo debe («Debe hace 3 días», «Debe hace 2 meses»), contado desde el vencimiento de la cuota más vieja que no pagó. Si la cuota todavía no venció, dice cuándo vence. Lo mismo se ve en la ficha del cliente.' },
+      { tipo: 'modificado', texto: 'Cartera: el cartel de deudores ya no sale una sola vez por mes. Mientras queden pólizas con cuotas impagas de meses anteriores, vuelve a aparecer cada 7 días cuando el administrador entra a la planilla, y además llega una notificación de Windows. Antes, tocar «Decidir después» lo dejaba callado hasta el mes siguiente.' },
     ],
   },
   {
