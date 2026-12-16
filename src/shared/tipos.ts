@@ -1610,6 +1610,8 @@ export interface FilaCliente {
   vehiculos: number
   /** true si tiene alguna cuota del mes abierto sin pagar y sin débito automático. */
   conDeuda: boolean
+  /** Vencimiento más viejo de lo que debe ('AAAA-MM-DD'): de ahí sale «debe hace …». Null si no tiene deuda o no se sabe. */
+  deudaDesde: string | null
   /** Compañías de sus pólizas activas, para el filtro. */
   companias: string[]
   estado: EstadoDeCliente
