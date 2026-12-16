@@ -295,11 +295,15 @@ test('abrirMesSiCorresponde abre todos los meses que faltan hasta el actual', as
   en(lanus1)
   const resumen = await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
   assert.ok(resumen, 'abrió al menos un mes')
-  assert.equal(resumen.periodo, periodoDeHoy())
-  assert.equal(planillaDelMes(null).periodo, periodoDeHoy())
+  // Desde agosto 2026 se abren como mucho 12 meses (tope de vueltas): el esperado no depende de cuándo se corra.
+  const esperado = periodoDeHoy() < '2027-08' ? periodoDeHoy() : '2027-08'
+  assert.equal(resumen.periodo, esperado)
+  assert.equal(planillaDelMes(null).periodo, esperado)
   const periodos = periodosDisponibles().length
   const filas = planillaDelMes(null).filas.length
-  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) }), null, 'ya está al día')
+  if (esperado === periodoDeHoy()) {
+    assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) }), null, 'ya está al día')
+  }
   assert.equal(periodosDisponibles().length, periodos)
   assert.equal(planillaDelMes(null).filas.length, filas, 'no se crean filas')
   cerrarTodo()
@@ -311,6 +315,18 @@ test('abrirMesSiCorresponde sin conexión no tira error ni cambia nada', async (
   const antes = periodosDisponibles().map((p) => p.periodo)
   assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: null }), null)
   assert.deepEqual(periodosDisponibles().map((p) => p.periodo), antes)
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde: si la conexión se cae después de sincronizar, devuelve null sin error', async () => {
+  const { hoja, lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const antes = periodosDisponibles().map((p) => p.periodo)
+  hoja.estructura = async () => {
+    throw new Error('ECONNRESET')
+  }
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: async () => undefined }), null)
+  assert.deepEqual(periodosDisponibles().map((p) => p.periodo), antes, 'no se abrió ningún mes')
   cerrarTodo()
 })
 

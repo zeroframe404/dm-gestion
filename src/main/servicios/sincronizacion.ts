@@ -349,7 +349,7 @@ export async function cerrarMesConLaBase(actor: SesionUsuario, opciones: Opcione
  * Apertura automática del mes: mientras el mes más nuevo de la planilla sea anterior al de hoy, abre el
  * siguiente con `cerrarMesConLaBase` (la base sigue siendo el árbitro). Si el programa estuvo cerrado
  * varios meses abre todos los que faltan, en orden, hasta el actual y no más. Devuelve el resumen del
- * último mes abierto, o null si no hacía falta o si una vuelta no pudo (sin conexión, otra computadora
+ * último mes abierto, o null si no hacía falta o si una vuelta no pudo por cualquier motivo (sin conexión, otra computadora
  * ya lo abrió, planilla vacía): eso no es un error para la gente, se anota y se reintenta más tarde.
  */
 export async function abrirMesSiCorresponde(actor: SesionUsuario, opciones: OpcionesDeCierreConLaBase = {}): Promise<ResumenCierreDeMes | null> {
@@ -360,8 +360,10 @@ export async function abrirMesSiCorresponde(actor: SesionUsuario, opciones: Opci
     try {
       ultimo = await cerrarMesConLaBase(actor, opciones)
     } catch (error) {
-      if (!(error instanceof ErrorDeNegocio)) throw error
-      anotarEvento('pestana', `No se abrió el mes automáticamente: ${error.message}`)
+      // Cualquier falla (también un corte de red a mitad del cierre) es «ahora no se pudo»: nunca se
+      // relanza, para que no aparezca un cartel de error; se reintenta más tarde.
+      const motivo = error instanceof Error ? error.message : String(error)
+      anotarEvento('pestana', `No se abrió el mes automáticamente: ${motivo}`)
       break
     }
   }
