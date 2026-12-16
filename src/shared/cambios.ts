@@ -30,10 +30,18 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
-    version: '18.1.18',
+    version: '18.1.23',
     fecha: '2026-12-16',
     cambios: [
       { tipo: 'agregado', texto: 'Mi tienda → Denuncias: al abrir una denuncia hay un botón «Eliminar denuncia». Pide confirmación y la borra para todas las sucursales, junto con sus fotos y PDF. No se puede deshacer. Requiere que el servidor esté actualizado.' },
+    ],
+  },
+  {
+    version: '18.1.22',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Clientes: en «Activos con deuda», debajo de «Con deuda», ahora dice desde cuándo debe («Debe hace 3 días», «Debe hace 2 meses»), contado desde el vencimiento de la cuota más vieja que no pagó. Si la cuota todavía no venció, dice cuándo vence. Lo mismo se ve en la ficha del cliente.' },
+      { tipo: 'modificado', texto: 'Cartera: el cartel de deudores ya no sale una sola vez por mes. Mientras queden pólizas con cuotas impagas de meses anteriores, vuelve a aparecer cada 7 días cuando el administrador entra a la planilla, y además llega una notificación de Windows. Antes, tocar «Decidir después» lo dejaba callado hasta el mes siguiente.' },
     ],
   },
   {
