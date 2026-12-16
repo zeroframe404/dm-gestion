@@ -44,13 +44,14 @@ import type {
   MensajeInterno,
   ParticipanteDeConversacion,
   ReaccionDeMensaje,
+  RenglonDelLogDeMensajes,
   SesionUsuario,
   TipoDeMensaje,
 } from '../../shared/tipos'
 import { claveDeUsuario, cuerpoDeMensajeLimpio, largoEnPuntos, resumenDeMensaje, MAXIMO_DE_UN_MENSAJE } from '../../shared/texto'
 import { db } from '../db/base'
 import { ahoraIso } from '../importacion/normalizar'
-import type { ActorDelPuente, ConversacionRemota, MensajeRemoto } from '../mensajeria/puente'
+import type { ActorDelPuente, ConversacionRemota, MensajeRemoto, PuenteDeMensajes } from '../mensajeria/puente'
 import { puenteDeMensajes } from '../mensajeria/puente'
 import type { ReaccionRemota } from '../vivo/protocolo'
 import { adjuntosDe, asegurarAdjuntoLocal, borrarAdjuntoRegistrado, registrarAdjunto } from './adjuntos'
@@ -1224,62 +1225,132 @@ export async function eliminarMensajePropio(actor: SesionUsuario, mensajeId: unk
     .run(ahoraIso(), miClave, ahoraIso(), id)
 }
 
+type RespuestaDelLog = Awaited<ReturnType<PuenteDeMensajes['log']>>
+
+function renglonDelLog(renglon: RespuestaDelLog['renglones'][number]): RenglonDelLogDeMensajes {
+  const acuses = renglon.mensaje.acuses
+  const leidos = acuses.filter((acuse) => acuse.leidoEn).length
+  const entregados = acuses.filter((acuse) => acuse.entregadoEn).length
+  return {
+    remotoId: renglon.mensaje.id,
+    conversacion:
+      renglon.conversacion.tipo === 'GRUPO'
+        ? (renglon.conversacion.titulo ?? 'Grupo')
+        : renglon.conversacion.participantes.map((participante) => participante.nombre).join(' ↔ '),
+    tipo: renglon.conversacion.tipo,
+    claseDeMensaje: renglon.mensaje.tipo === 'ZUMBIDO' || renglon.mensaje.tipo === 'LLAMADA' ? renglon.mensaje.tipo : 'NORMAL',
+    participantes: renglon.conversacion.participantes.map((participante) => participante.nombre).join(', '),
+    autorClave: renglon.mensaje.autorClave,
+    autorNombre: renglon.mensaje.autorNombre,
+    cuerpo: renglon.mensaje.cuerpo,
+    creadoEn: renglon.mensaje.creadoEn,
+    eliminadoEn: renglon.mensaje.eliminadoEn,
+    eliminadoPor: renglon.eliminadoPor,
+    adjuntos: renglon.mensaje.adjuntos.map((adjunto) => adjunto.nombre).join(', '),
+    acuse: !acuses.length
+      ? '—'
+      : leidos === acuses.length
+        ? `Leído por ${leidos}`
+        : `Entregado a ${entregados} de ${acuses.length}, leído por ${leidos}`,
+    // Del servidor y no del espejo: el registro es de TODA la agencia, y esta computadora sólo tiene
+    // guardadas las conversaciones de las que participa quien está mirando.
+    reacciones: (renglon.mensaje.reacciones ?? []).map((reaccion) => `${reaccion.emoji} ${reaccion.claves.length}`).join(', '),
+  }
+}
+
+/** «HH:MM» → minutos desde la medianoche, o null si no es una hora. */
+function minutosDelDia(hora: string | null | undefined): number | null {
+  const partes = /^(\d{1,2}):(\d{2})$/.exec((hora ?? '').trim())
+  if (!partes) return null
+  const minutos = Number(partes[1]) * 60 + Number(partes[2])
+  return Number(partes[1]) < 24 && Number(partes[2]) < 60 ? minutos : null
+}
+
+/** Si el momento cae dentro de la franja horaria (hora de esta computadora). Una franja «22:00–06:00» cruza la medianoche. */
+function dentroDeLaFranja(iso: string, desde: number | null, hasta: number | null): boolean {
+  if (desde === null && hasta === null) return true
+  const fecha = new Date(iso)
+  if (Number.isNaN(fecha.getTime())) return true
+  const minuto = fecha.getHours() * 60 + fecha.getMinutes()
+  if (desde !== null && hasta !== null && desde > hasta) return minuto >= desde || minuto <= hasta
+  if (desde !== null && minuto < desde) return false
+  if (hasta !== null && minuto > hasta) return false
+  return true
+}
+
+/** Lo más que se junta para imprimir de una vez: más que eso ya no es una hoja que alguien lea. */
+export const TOPE_DE_RENGLONES_IMPRESOS = 3000
+
+async function pedirPaginaDelLog(actor: SesionUsuario, filtros: FiltrosDelLogDeMensajes, pagina: number): Promise<RespuestaDelLog> {
+  return exigirPuente().log(actorDelPuente(actor), {
+    usuario: filtros.usuario ? claveDeUsuario(filtros.usuario) : undefined,
+    desde: filtros.desde ?? undefined,
+    hasta: filtros.hasta ?? undefined,
+    texto: filtros.texto || undefined,
+    pagina,
+    porPagina: RENGLONES_DEL_LOG,
+  })
+}
+
+/**
+ * Todos los renglones que cumplen los filtros (recorriendo las páginas del servidor), ya cortados por
+ * franja horaria. `truncado` avisa si se llegó al tope y quedó algo afuera. Cualquier rol que no sea
+ * SUPER_ADMIN se rechaza igual que en el registro de pantalla.
+ */
+export async function registroCompletoDeMensajes(
+  actor: SesionUsuario,
+  filtros: FiltrosDelLogDeMensajes,
+  tope = TOPE_DE_RENGLONES_IMPRESOS,
+): Promise<{ renglones: RenglonDelLogDeMensajes[]; truncado: boolean }> {
+  if (actor.rol !== 'SUPER_ADMIN') throw new ErrorDeNegocio('El registro de mensajes es sólo del superadministrador.')
+  const desde = minutosDelDia(filtros.horaDesde)
+  const hasta = minutosDelDia(filtros.horaHasta)
+  const renglones: RenglonDelLogDeMensajes[] = []
+  let pagina = 1
+  let truncado = false
+  for (;;) {
+    const respuesta = await pedirPaginaDelLog(actor, filtros, pagina)
+    for (const renglon of respuesta.renglones) {
+      const hecho = renglonDelLog(renglon)
+      if (!dentroDeLaFranja(hecho.creadoEn, desde, hasta)) continue
+      if (renglones.length >= tope) {
+        truncado = true
+        break
+      }
+      renglones.push(hecho)
+    }
+    if (truncado || pagina * respuesta.porPagina >= respuesta.total || respuesta.renglones.length === 0) break
+    pagina += 1
+  }
+  return { renglones, truncado }
+}
+
 /**
  * El registro de todos los mensajes de todo el mundo. Sólo SUPER_ADMIN.
  *
  * Sale del servidor y no de esta base a propósito: esta computadora sólo tiene las conversaciones en
  * las que está quien la usa, y el registro es justamente de las otras. El corte por rol lo hace el
  * servidor; acá se pide y se ordena para la tabla.
+ *
+ * La franja horaria (de tal hora a tal hora, cualquier día del rango) no la entiende el servidor: si se
+ * pide, se trae todo lo que cumple lo demás y se corta acá, y la paginación se arma sobre lo que quedó.
  */
 export async function registroDeMensajes(actor: SesionUsuario, filtros: FiltrosDelLogDeMensajes): Promise<LogDeMensajes> {
   if (actor.rol !== 'SUPER_ADMIN') throw new ErrorDeNegocio('El registro de mensajes es sólo del superadministrador.')
+  const pagina = Math.max(1, Math.trunc(filtros.pagina) || 1)
 
-  const respuesta = await exigirPuente().log(actorDelPuente(actor), {
-    usuario: filtros.usuario ? claveDeUsuario(filtros.usuario) : undefined,
-    desde: filtros.desde ?? undefined,
-    hasta: filtros.hasta ?? undefined,
-    texto: filtros.texto || undefined,
-    pagina: Math.max(1, Math.trunc(filtros.pagina) || 1),
-    porPagina: RENGLONES_DEL_LOG,
-  })
+  if (minutosDelDia(filtros.horaDesde) !== null || minutosDelDia(filtros.horaHasta) !== null) {
+    const { renglones } = await registroCompletoDeMensajes(actor, filtros)
+    const inicio = (pagina - 1) * RENGLONES_DEL_LOG
+    return { renglones: renglones.slice(inicio, inicio + RENGLONES_DEL_LOG), total: renglones.length, pagina, porPagina: RENGLONES_DEL_LOG }
+  }
 
+  const respuesta = await pedirPaginaDelLog(actor, filtros, pagina)
   return {
     total: respuesta.total,
     pagina: respuesta.pagina,
     porPagina: respuesta.porPagina,
-    renglones: respuesta.renglones.map((renglon) => {
-      const acuses = renglon.mensaje.acuses
-      const leidos = acuses.filter((acuse) => acuse.leidoEn).length
-      const entregados = acuses.filter((acuse) => acuse.entregadoEn).length
-      return {
-        remotoId: renglon.mensaje.id,
-        conversacion:
-          renglon.conversacion.tipo === 'GRUPO'
-            ? (renglon.conversacion.titulo ?? 'Grupo')
-            : renglon.conversacion.participantes.map((participante) => participante.nombre).join(' ↔ '),
-        tipo: renglon.conversacion.tipo,
-        claseDeMensaje:
-          renglon.mensaje.tipo === 'ZUMBIDO' || renglon.mensaje.tipo === 'LLAMADA' ? renglon.mensaje.tipo : 'NORMAL',
-        participantes: renglon.conversacion.participantes.map((participante) => participante.nombre).join(', '),
-        autorClave: renglon.mensaje.autorClave,
-        autorNombre: renglon.mensaje.autorNombre,
-        cuerpo: renglon.mensaje.cuerpo,
-        creadoEn: renglon.mensaje.creadoEn,
-        eliminadoEn: renglon.mensaje.eliminadoEn,
-        eliminadoPor: renglon.eliminadoPor,
-        adjuntos: renglon.mensaje.adjuntos.map((adjunto) => adjunto.nombre).join(', '),
-        acuse: !acuses.length
-          ? '—'
-          : leidos === acuses.length
-            ? `Leído por ${leidos}`
-            : `Entregado a ${entregados} de ${acuses.length}, leído por ${leidos}`,
-        // Del servidor y no del espejo: el registro es de TODA la agencia, y esta computadora sólo tiene
-        // guardadas las conversaciones de las que participa quien está mirando.
-        reacciones: (renglon.mensaje.reacciones ?? [])
-          .map((reaccion) => `${reaccion.emoji} ${reaccion.claves.length}`)
-          .join(', '),
-      }
-    }),
+    renglones: respuesta.renglones.map(renglonDelLog),
   }
 }
 

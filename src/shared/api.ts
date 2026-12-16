@@ -353,6 +353,7 @@ export interface ApiDm {
     borrarAdjunto: Remota<'mensajes:borrarAdjunto'>
     estado: Remota<'mensajes:estado'>
     registro: Remota<'mensajes:registro'>
+    imprimirRegistro: Remota<'mensajes:imprimirRegistro'>
     /** Llegó un mensaje nuevo de otra persona: acá es donde suena la campana. */
     alLlegarAlguno: Suscripcion<'mensajes:llegaron'>
     /** Se movió un tilde o salió algo de la cola: se redibuja y no suena nada. */

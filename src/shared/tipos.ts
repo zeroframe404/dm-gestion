@@ -5090,7 +5090,32 @@ export interface FiltrosDelLogDeMensajes {
   desde: string | null
   hasta: string | null
   texto: string
+  /**
+   * Franja horaria «HH:MM» (hora de esta computadora), de cualquier día del rango de fechas: sirve para
+   * ver, por ejemplo, lo que se escribió fuera del horario de la agencia. Si «desde» es más tarde que
+   * «hasta» la franja cruza la medianoche (22:00 a 06:00).
+   */
+  horaDesde?: string | null
+  horaHasta?: string | null
   pagina: number
+}
+
+/** Qué hoja sacar del registro: la tabla tal cual, o los mensajes leídos como conversaciones. */
+export type FormatoDelRegistroImpreso = 'registro' | 'conversaciones'
+
+export interface PedidoDeImpresionDelRegistro {
+  /** Los mismos filtros de la pantalla; la página no cuenta: se imprime todo lo que los cumple. */
+  filtros: Omit<FiltrosDelLogDeMensajes, 'pagina'>
+  formato: FormatoDelRegistroImpreso
+}
+
+export interface ResultadoDeImpresionDelRegistro {
+  /** false si la persona canceló el diálogo de impresión. */
+  impreso: boolean
+  /** Cuántos mensajes salieron en la hoja. */
+  cantidad: number
+  /** true si había más que el tope y se imprimieron sólo los primeros. */
+  truncado: boolean
 }
 
 export interface RenglonDelLogDeMensajes {

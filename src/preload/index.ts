@@ -354,6 +354,7 @@ const api: ApiDm = {
     borrarAdjunto: (adjuntoId) => invocar('mensajes:borrarAdjunto', adjuntoId),
     estado: () => invocar('mensajes:estado'),
     registro: (filtros) => invocar('mensajes:registro', filtros),
+    imprimirRegistro: (pedido) => invocar('mensajes:imprimirRegistro', pedido),
     alLlegarAlguno: (escuchar) => suscribir('mensajes:llegaron', escuchar),
     alCambiarAlgo: (escuchar) => suscribir('mensajes:cambiaron', escuchar),
     alZumbar: (escuchar) => suscribir('mensajes:zumbido', escuchar),
