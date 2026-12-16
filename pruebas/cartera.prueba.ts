@@ -70,6 +70,11 @@ function insertarUsuario(db: BaseDeDatos, actor: SesionUsuario): void {
   ).run(actor.id, actor.nombre, actor.usuario, actor.rol, actor.sucursal.id)
 }
 
+/** Abre, con un administrador, todos los meses que faltan hasta el de hoy (el reloj de la prueba es el real). */
+function abrirMesesHastaHoy(): void {
+  while (planillaDelMes(null).periodo < periodoDeHoy()) cerrarMes(DANIEL)
+}
+
 function buscar(filas: FilaCartera[], nombre: string): FilaCartera {
   const fila = filas.find((f) => f.nombre === nombre)
   if (!fila) throw new Error(`No está «${nombre}» en la planilla`)
@@ -103,6 +108,7 @@ test('la planilla abre en el mes más nuevo con todas sus filas', async () => {
 test('los meses anteriores se ven completos; un empleado sólo puede cobrar y dar de baja, un administrador además corrige', async () => {
   const db = await carteraDePrueba()
   insertarUsuario(db, MARIA)
+  abrirMesesHastaHoy()
   const enero = planillaDelMes('2026-01')
   assert.equal(enero.periodo, '2026-01')
   assert.equal(enero.soloLectura, true)
@@ -503,6 +509,7 @@ test('un mes cerrado sigue siendo de lectura y escritura para un administrador, 
   const agosto = planillaDelMes(null)
   const gonzalez = buscar(agosto.filas, CLIENTES.gonzalez.nombre)
   cerrarMes(DANIEL)
+  abrirMesesHastaHoy()
 
   // Para el SUPER_ADMIN y el ADMIN, agosto ya cerrado se ve como lectura y escritura.
   assert.equal(planillaDelMes('2026-08', DANIEL).soloLectura, false)
@@ -515,6 +522,30 @@ test('un mes cerrado sigue siendo de lectura y escritura para un administrador, 
   assert.equal(planillaDelMes('2026-08', MARIA).soloLectura, true)
   assert.doesNotThrow(() => registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA))
   assert.throws(() => editarCelda(gonzalez.filaId, 'observaciones', 'no debería poder', MARIA), /mes anterior/)
+  cerrarBaseDeDatos()
+})
+
+test('un empleado espera al administrador: sin el mes de hoy abierto no puede trabajar', async () => {
+  const db = await carteraDePrueba()
+  insertarUsuario(db, MARIA)
+  const gonzalez = buscar(planillaDelMes(null).filas, CLIENTES.gonzalez.nombre)
+
+  // Último mes: agosto 2026, anterior a hoy.
+  assert.equal(planillaDelMes(null, MARIA).esperandoApertura, true)
+  assert.equal(planillaDelMes(null, DANIEL).esperandoApertura, false)
+  assert.equal(planillaDelMes(null, ANA).esperandoApertura, false)
+  assert.throws(() => registrarPago(gonzalez.filaId, { fecha: '2026-08-09', importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA), /todavía no se abrió/)
+  assert.throws(() => editarCelda(gonzalez.filaId, 'observaciones', 'x', MARIA), /todavía no se abrió/)
+  assert.throws(() => darDeBaja(gonzalez.filaId, { motivo: 'VENDIO', nota: '' }, MARIA), /todavía no se abrió/)
+  // El administrador sí puede trabajar mientras tanto.
+  assert.doesNotThrow(() => editarCelda(gonzalez.filaId, 'observaciones', 'ok', DANIEL))
+
+  abrirMesesHastaHoy()
+  const hoy = planillaDelMes(null, MARIA)
+  assert.equal(hoy.periodo, periodoDeHoy())
+  assert.equal(hoy.esperandoApertura, false)
+  const deHoy = buscar(hoy.filas, CLIENTES.gonzalez.nombre)
+  assert.doesNotThrow(() => registrarPago(deHoy.filaId, { fecha: `${periodoDeHoy()}-09`, importe: '$ 1', medioDePago: 'EFECTIVO' }, MARIA))
   cerrarBaseDeDatos()
 })
 

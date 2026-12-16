@@ -36,6 +36,7 @@ import { hoyLocal, periodoDeHoy } from '../src/shared/semaforo'
 import type { DatosDeCliente, FilaCartera, SesionUsuario } from '../src/shared/tipos'
 import { CLIENTES, construirHojaDePrueba } from './hoja-de-prueba'
 import { HojaSimulada } from './hoja-simulada'
+import { testEnAgosto } from './ayuda'
 
 const DANIEL: SesionUsuario = { id: 1, nombre: 'Daniel Martínez', usuario: 'daniel', rol: 'SUPER_ADMIN', sucursal: { id: 4, nombre: 'Daniel' }, debeCambiarClave: false }
 const FEDE: SesionUsuario = { id: 2, nombre: 'Fede', usuario: 'fede', rol: 'EMPLEADO', sucursal: { id: 1, nombre: 'Dock Sud' }, debeCambiarClave: false }
@@ -165,7 +166,7 @@ async function subirTodo(pc: Computadora): Promise<void> {
 // Bajas
 // ---------------------------------------------------------------------------
 
-test('una baja hecha en una computadora saca la cuota de la planilla de la otra, y repetirla no la duplica', async () => {
+testEnAgosto('una baja hecha en una computadora saca la cuota de la planilla de la otra, y repetirla no la duplica', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const martinez = exigirFila(CLIENTES.martinez.nombre)
@@ -198,7 +199,7 @@ test('una baja hecha en una computadora saca la cuota de la planilla de la otra,
   cerrarTodo()
 })
 
-test('dos computadoras borran en el mismo minuto: cada una saca SU renglón aunque la grilla se haya corrido (12.6)', async () => {
+testEnAgosto('dos computadoras borran en el mismo minuto: cada una saca SU renglón aunque la grilla se haya corrido (12.6)', async () => {
   // El caso que duplicaba la cartera y la hacía distinta en cada PC. Lanús 1 lee la planilla, decide
   // borrar el renglón de López por su número, y ANTES de que ese borrado llegue Lanús 2 borra un
   // renglón más arriba: en la base todos los de abajo se corren uno. Hasta la 12.5 el número viejo
@@ -420,7 +421,7 @@ test('deshacer el cierre saca el mes en las dos computadoras y se puede volver a
   cerrarTodo()
 })
 
-test('deshacer el cierre se niega si el mes nuevo ya tiene trabajo encima', async () => {
+testEnAgosto('deshacer el cierre se niega si el mes nuevo ya tiene trabajo encima', async () => {
   reiniciarLecturaDeCierresDeshechos()
   const { hoja, lanus1 } = await dosComputadoras()
   const ajustes = ajustesEnMemoria()
@@ -463,7 +464,7 @@ test('renombrar una pestaña no le cambia el _ID a nadie en ninguna computadora 
   cerrarTodo()
 })
 
-test('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otra computadora la olvida', async () => {
+testEnAgosto('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otra computadora la olvida', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -493,7 +494,7 @@ test('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otr
   cerrarTodo()
 })
 
-test('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola hacia la pestaña real', async () => {
+testEnAgosto('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola hacia la pestaña real', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const lopez = exigirFila(CLIENTES.lopez.nombre)
@@ -525,7 +526,7 @@ test('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola
   cerrarTodo()
 })
 
-test('si el agregado se aplicó pero la respuesta se perdió, el reintento no deja dos renglones', async () => {
+testEnAgosto('si el agregado se aplicó pero la respuesta se perdió, el reintento no deja dos renglones', async () => {
   const { hoja, lanus1 } = await dosComputadoras()
   en(lanus1)
   const lopez = exigirFila(CLIENTES.lopez.nombre)
@@ -550,7 +551,7 @@ test('si el agregado se aplicó pero la respuesta se perdió, el reintento no de
   cerrarTodo()
 })
 
-test('una baja que la base tiene repetida se queda con una sola, acá y en la base', async () => {
+testEnAgosto('una baja que la base tiene repetida se queda con una sola, acá y en la base', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const suarez = exigirFila(CLIENTES.suarez.nombre)
@@ -596,7 +597,7 @@ test('una cuota que la base tiene repetida se queda con una sola: la planilla de
   cerrarTodo()
 })
 
-test('de dos cuotas repetidas queda la que tiene el cobro: no se pierde plata cobrada', async () => {
+testEnAgosto('de dos cuotas repetidas queda la que tiene el cobro: no se pierde plata cobrada', async () => {
   const { lanus1 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -640,7 +641,7 @@ test('de dos cuotas repetidas sin nada colgando queda la de más arriba en la ho
 // Pagos
 // ---------------------------------------------------------------------------
 
-test('el pago que cobra una computadora aparece en la caja del día de la otra, con quién lo cobró', async () => {
+testEnAgosto('el pago que cobra una computadora aparece en la caja del día de la otra, con quién lo cobró', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const pestana = hojaDeImputados()
@@ -699,7 +700,7 @@ test('los pagos que habían quedado sólo en una computadora se encolan solos al
   cerrarTodo()
 })
 
-test('los administradores ven la caja y la rendición de todas las sucursales; un empleado, sólo la suya', async () => {
+testEnAgosto('los administradores ven la caja y la rendición de todas las sucursales; un empleado, sólo la suya', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   registrarPago(exigirFila(CLIENTES.gonzalez.nombre).filaId, { fecha: '2026-08-12', importe: '$ 24.420', medioDePago: 'EFECTIVO' }, MILAGROS)
@@ -766,7 +767,7 @@ test('las computadoras de esta prueba quedan cerradas', () => {
   cerrarTodo()
 })
 
-test('un cobro IMPUTADO viaja por la columna COBRO de APP PAGOS, y en la otra computadora la fila tampoco figura paga', async () => {
+testEnAgosto('un cobro IMPUTADO viaja por la columna COBRO de APP PAGOS, y en la otra computadora la fila tampoco figura paga', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -826,7 +827,7 @@ test('CUANDO PAGO, OBS PAGO y el día de vencimiento que se cargan en una comput
   cerrarTodo()
 })
 
-test('el pago cobrado en una computadora queda atado a su fila en la otra, y anularlo la deja debiendo en las dos', async () => {
+testEnAgosto('el pago cobrado en una computadora queda atado a su fila en la otra, y anularlo la deja debiendo en las dos', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const rodriguez = exigirFila(CLIENTES.rodriguez.nombre)
@@ -857,7 +858,7 @@ test('el pago cobrado en una computadora queda atado a su fila en la otra, y anu
   cerrarTodo()
 })
 
-test('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que esta computadora no subió', async () => {
+testEnAgosto('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que esta computadora no subió', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const rodriguez = exigirFila(CLIENTES.rodriguez.nombre)
@@ -893,7 +894,7 @@ test('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que
   cerrarTodo()
 })
 
-test('la caja chica que carga un mostrador es la misma en la otra computadora del mostrador', async () => {
+testEnAgosto('la caja chica que carga un mostrador es la misma en la otra computadora del mostrador', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   // Milagros abre la caja, cobra en efectivo y anota un gasto del cajón.

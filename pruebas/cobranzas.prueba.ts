@@ -26,7 +26,7 @@ import { mismaSucursal, SUCURSALES } from '../src/shared/sucursales'
 import type { FilaCartera, FiltrosMora, SesionUsuario } from '../src/shared/tipos'
 import { CLIENTES, construirHojaDePrueba } from './hoja-de-prueba'
 import { HojaSimulada } from './hoja-simulada'
-import { filas, importar } from './ayuda'
+import { filas, importar, testEnAgosto } from './ayuda'
 
 /** El día en que corren las pruebas: la hoja simulada llega hasta AGOSTO de 2026. */
 const HOY = '2026-08-20'
@@ -113,7 +113,7 @@ test('tres pagos del día suman bien por medio de pago', async () => {
   cerrarBaseDeDatos()
 })
 
-test('cada pago de la caja dice la hora, quién cobró y en qué sucursal', async () => {
+testEnAgosto('cada pago de la caja dice la hora, quién cobró y en qué sucursal', async () => {
   await cobranzasDePrueba()
   registrarPago(buscar(CLIENTES.gonzalez.nombre).filaId, { fecha: DIA_DE_CAJA, importe: '$ 10.000', medioDePago: 'EFECTIVO' }, BRENDA)
 

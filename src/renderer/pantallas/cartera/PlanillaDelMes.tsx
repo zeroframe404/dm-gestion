@@ -647,6 +647,17 @@ export function PlanillaDelMes() {
     )
   }
 
+  // Un EMPLEADO no trabaja hasta que un administrador abra el mes de hoy: se recarga solo cuando llega `dm:mes-abierto`.
+  if (datos.esperandoApertura) {
+    return (
+      <div className="p-8">
+        <Aviso tono="info">
+          Todavía no se abrió el mes de {nombreDePeriodo(datos.hoy.slice(0, 7))}. Un administrador lo abre automáticamente al ingresar; apenas lo haga vas a poder trabajar.
+        </Aviso>
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-6">
       <div className="flex flex-wrap items-center gap-3">

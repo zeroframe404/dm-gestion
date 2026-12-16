@@ -34,6 +34,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     fecha: '2026-12-15',
     cambios: [
       { tipo: 'agregado', texto: 'Cartera → Planilla del mes: si el mes se cerró por error, el super administrador tiene el botón «Deshacer cierre». Saca el mes que se acababa de abrir y la planilla vuelve al mes anterior, en todas las computadoras. Sólo se puede mientras en el mes nuevo no se haya cargado nada (pagos, avisos, bajas o cambios): si ya hay algo, el programa lo dice y no deja, para no perder trabajo. Se hace desde la computadora donde se cerró, con conexión, y después el mes se puede volver a cerrar.' },
+      { tipo: 'modificado', texto: 'Cartera: mientras un administrador no abra el mes de hoy, los empleados no pueden cargar nada y ven el aviso «Todavía no se abrió el mes». Apenas el administrador ingresa, el mes se abre solo y pueden trabajar sin reiniciar.' },
     ],
   },
   {

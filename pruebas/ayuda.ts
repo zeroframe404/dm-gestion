@@ -1,3 +1,4 @@
+import nodeTest from 'node:test'
 // Utilidades comunes a las pruebas: base de datos en memoria y corrida del importador.
 import { inflateRawSync } from 'node:zlib'
 import Database from 'better-sqlite3'
@@ -155,4 +156,16 @@ export function desplegablesDeSucursal(hoy?: string): Array<[string, string[]]> 
     ['AMP', listarAmp(true).sucursales],
     ['Tareas', listarTareas(sinFiltros).sucursales],
   ]
+}
+
+/**
+ * Una prueba con el reloj clavado en agosto de 2026, el mes de la hoja de prueba. Un EMPLEADO no trabaja
+ * en Cartera mientras el mes de hoy no esté abierto (`mesPendienteDeApertura`); con el reloj real (otro
+ * mes), estas pruebas —que trabajan con empleados sobre la planilla de agosto— se toparían con esa espera.
+ */
+export function testEnAgosto(nombre: string, prueba: () => Promise<void> | void): void {
+  nodeTest(nombre, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 7, 20, 15, 0, 0) })
+    await prueba()
+  })
 }

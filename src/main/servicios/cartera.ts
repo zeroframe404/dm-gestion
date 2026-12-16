@@ -380,6 +380,7 @@ export function planillaDelMes(periodoPedido?: string | null, actor?: SesionUsua
   return {
     periodo,
     soloLectura: esMesCerrado && (actor?.rol ?? 'EMPLEADO') === 'EMPLEADO',
+    esperandoApertura: actor?.rol === 'EMPLEADO' && mesPendienteDeApertura(),
     filas: crudas.map((c) => conDeudaAnterior(aFila(c, dias), deudas)),
     catalogos: catalogos(),
     diasCoberturaPorCompania: dias,
@@ -479,6 +480,20 @@ function devolverFila(filaId: string): FilaCartera {
 }
 
 /**
+ * El mes de hoy todavía no se abrió: el más nuevo que hay es anterior a `periodoDeHoy()`. Mientras
+ * sea así, un EMPLEADO no trabaja en Cartera: espera a que un administrador lo abra al ingresar.
+ */
+export function mesPendienteDeApertura(): boolean {
+  const masNuevo = periodosDisponibles()[0]?.periodo
+  return masNuevo !== undefined && masNuevo < periodoDeHoy()
+}
+
+/** Para un EMPLEADO: si el mes de hoy no se abrió, no puede cargar nada (ni cobrar). */
+function exigirQueElMesEsteAbierto(): void {
+  if (mesPendienteDeApertura()) throw new ErrorDeNegocio('El mes todavía no se abrió: esperá a que un administrador lo abra.')
+}
+
+/**
  * Los meses cerrados son de sólo lectura para un EMPLEADO: sólo se puede tocar el mes abierto. Un
  * ADMIN o SUPER_ADMIN sigue pudiendo corregir un mes ya cerrado (un pago mal cargado, una baja que
  * se escapó), que es exactamente lo que la agencia pidió: cerrar el mes no debe dejar a nadie con
@@ -486,6 +501,7 @@ function devolverFila(filaId: string): FilaCartera {
  */
 function exigirMesAbierto(periodo: string, actor: SesionUsuario): void {
   if (actor.rol !== 'EMPLEADO') return
+  exigirQueElMesEsteAbierto()
   const periodos = periodosDisponibles()
   if (periodos.length > 0 && periodos[0]!.periodo !== periodo) {
     throw new ErrorDeNegocio(`«${periodo}» es un mes anterior y se ve sólo para consultar. Pedile a un administrador que lo modifique.`)
@@ -1077,7 +1093,8 @@ export function registrarPago(filaId: string, datos: DatosDePago, actor: SesionU
   // A propósito NO se llama `exigirMesAbierto` acá: cobrar una cuota vencida de un mes ya cerrado es
   // el pan de cada día en el mostrador (el cliente que debe dos o tres meses y viene a pagarlos todos
   // juntos), y no tiene nada que ver con editar la planilla vieja. Esa edición sigue restringida para
-  // un EMPLEADO; registrar un cobro, no.
+  // un EMPLEADO; registrar un cobro, no. Eso sí: mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const fecha = limpiar(datos.fecha) || hoyLocal()
   const fechaIso = interpretarFecha(fecha, Number(fila.periodo.slice(0, 4))).iso
   if (!fechaIso) throw new ErrorDeNegocio(`«${fecha}» no es una fecha válida. Usá el formato día/mes/año.`)
@@ -1323,6 +1340,8 @@ export function darDeBaja(filaId: string, datos: DatosDeBaja, actor: SesionUsuar
   const fila = buscarFila(texto(filaId, 'La fila', 1, 64))
   // A propósito NO se llama `exigirMesAbierto`: igual que cobrar, dar de baja al deudor que pasó de mes
   // (la póliza ya vencida en una planilla anterior) tiene que poder hacerlo cualquier usuario con Cartera.
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera igual que para cobrar.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const motivo = datos.motivo
   if (!MOTIVOS_DE_BAJA.includes(motivo as MotivoDeBaja)) throw new ErrorDeNegocio('Elegí un motivo de baja de la lista.')
   const nota = limpiar(datos.nota)

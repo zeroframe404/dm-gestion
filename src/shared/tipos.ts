@@ -923,6 +923,8 @@ export interface CatalogosCartera {
 export interface PlanillaDelMes {
   periodo: string
   soloLectura: boolean
+  /** Sólo un EMPLEADO: el mes de hoy todavía no lo abrió un administrador, así que no puede trabajar. */
+  esperandoApertura: boolean
   filas: FilaCartera[]
   catalogos: CatalogosCartera
   /** Días de cobertura financiera por compañía normalizada, para calcular el semáforo. */
