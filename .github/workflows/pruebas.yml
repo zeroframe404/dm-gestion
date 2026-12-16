@@ -20,7 +20,9 @@ concurrency:
 
 jobs:
   pruebas:
-    runs-on: ubuntu-latest
+    # Si hay variable RUNNER_LINUX (el runner del VPS), corre ahí, salvo los PR de forks, que siguen en
+    # GitHub para que código ajeno no toque el servidor. Sin variable, GitHub como siempre.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 30
 
     steps:

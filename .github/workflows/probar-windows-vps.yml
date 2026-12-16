@@ -1,0 +1,39 @@
+# Prueba (a mano) si el instalador de Windows se puede armar DESDE LINUX con Wine, en el runner del VPS.
+# No publica nada: arma el instalador SIN firmar y lo deja como artefacto de la corrida. Sirve para decidir
+# si `Publicar` puede dejar de usar windows-latest. Requisitos del VPS: README, «Actions en el VPS».
+# Ojo: la firma con Azure Trusted Signing usa PowerShell de Windows y NO corre en Linux; un .pfx sí.
+name: Probar instalador de Windows en el VPS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probar-windows-vps
+  cancel-in-progress: false
+
+jobs:
+  instalador:
+    runs-on: ${{ vars.RUNNER_LINUX || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Comprobar Wine
+        run: wine --version
+      - name: Armar el instalador (sin firmar)
+        env:
+          WINEDEBUG: '-all'
+        run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador-prueba-wine
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 3

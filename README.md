@@ -2058,6 +2058,14 @@ npm run publicar:parche                           # publica 1.0.1
 # aparece la barra de aviso; Reiniciar ahora deja la app en 1.0.1
 ```
 
+## Actions en el VPS
+
+Las pruebas, `Promover beta a master` y `Sincronizar beta con master` corren en el runner del VPS cuando existe la variable de repositorio `RUNNER_LINUX` (Settings → Secrets and variables → Actions → Variables); sin ella corren en GitHub. Los PR de forks siempre van a GitHub.
+
+Instalar el runner (a mano, en el VPS): usuario `runner` sin sudo, Node 22, `git`, y el runner de GitHub (Settings → Actions → Runners → New self-hosted runner) como servicio, con la etiqueta que pongas en `RUNNER_LINUX` (por ejemplo `dm-vps`). Si el VPS se cae, borrar la variable: todo vuelve a GitHub.
+
+`Publicar`, `Publicar beta` y `Publicar demo` siguen en `windows-latest`. Para probar si se pueden armar con Wine desde Linux: instalar `wine` en el VPS y lanzar `Probar instalador de Windows en el VPS`. La firma con Azure no corre en Linux (usa PowerShell de Windows); un `.pfx` sí.
+
 ## Versión beta (DM Gestión (Beta))
 
 Hay dos programas, y conviven en la misma computadora:
