@@ -13,7 +13,7 @@ import { cambiarClave, ingresar, salir } from '../src/main/servicios/auth'
 import * as base from '../src/main/servicios/baseDeUsuarios'
 import { ErrorDeNegocio } from '../src/main/servicios/errores'
 import { sesion } from '../src/main/servicios/sesion'
-import { cambiarActivo, crearUsuario, editarUsuario, listarUsuarios, resetearClave } from '../src/main/servicios/usuarios'
+import { archivarUsuario, cambiarActivo, crearUsuario, editarUsuario, listarUsuarios, resetearClave } from '../src/main/servicios/usuarios'
 import { AlmacenDeCredencial, cifradorDePrueba } from '../src/main/usuarios/credencial'
 import { AlmacenEnMemoria, EquipoNoAutorizado, ErrorDelAlmacen } from '../src/main/usuarios/almacen'
 import { escribirDocumento, leerDocumento } from '../src/main/usuarios/documento'
@@ -413,6 +413,28 @@ test('renombrarse o resetear la propia contraseña actualiza la credencial; las 
   // Resetear la contraseña de OTRO fuerza el cambio; la propia, no.
   const reseteado = await resetearClave(segundo.id, 'Temporal-999', actor())
   assert.equal(reseteado.debeCambiarClave, true)
+})
+
+test('archivar un usuario lo desactiva, lo saca del ingreso y se puede restaurar', async () => {
+  const pc = await computadoraPrincipalInicializada()
+  const otro = await crearUsuario({ nombre: 'Ex Empleado', usuario: 'exempleado', clave: 'Temporal-123', rol: 'EMPLEADO', sucursalId: LANUS }, actor())
+  await rechaza(archivarUsuario(1, true, actor()), /propio usuario/)
+
+  const archivado = await archivarUsuario(otro.id, true, actor())
+  assert.equal(archivado.archivado, true)
+  assert.equal(archivado.activo, false)
+  const remoto = documentoRemoto(pc.almacen).usuarios.find((u) => u.usuario === 'exempleado')
+  assert.equal(remoto?.archivado, true)
+  assert.equal(remoto?.activo, false)
+  assert.equal(listarUsuarios().find((u) => u.id === otro.id)?.archivado, true)
+  // Un archivado no se puede activar sin restaurarlo primero.
+  await rechaza(cambiarActivo(otro.id, true, actor()), /archivado/)
+
+  const restaurado = await archivarUsuario(otro.id, false, actor())
+  assert.equal(restaurado.archivado, false)
+  assert.equal(restaurado.activo, false)
+  const activado = await cambiarActivo(otro.id, true, actor())
+  assert.equal(activado.activo, true)
 })
 
 test('un archivo sin superadministrador activo o de un formato desconocido se rechaza y nunca se escribe encima', async () => {

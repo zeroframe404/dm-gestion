@@ -444,7 +444,7 @@ import { exigirRol, exigirSesion, sesion } from './servicios/sesion'
 import { listarSucursales } from './servicios/sucursales'
 import { estadoDeActualizacionesPorSucursal } from './servicios/estadoDeActualizaciones'
 import { actualizarAhora, buscarActualizaciones, estadoDeActualizacion, instalarActualizacion, posponerActualizacion } from './servicios/updater'
-import { cambiarActivo, crearUsuario, editarUsuario, listarUsuarios, resetearClave } from './servicios/usuarios'
+import { archivarUsuario, cambiarActivo, crearUsuario, editarUsuario, listarUsuarios, resetearClave } from './servicios/usuarios'
 import { enteroPositivo } from './servicios/validacion'
 import { emitirATodas } from './servicios/avisos'
 import {
@@ -652,6 +652,11 @@ export function registrarIpc(): void {
     const actor = exigirRol('SUPER_ADMIN')
     canal().exigirConexion()
     return exito(await cambiarActivo(id, activo, actor))
+  })
+  manejar('usuarios:archivar', async (id, archivar) => {
+    const actor = exigirRol('SUPER_ADMIN')
+    canal().exigirConexion()
+    return exito(await archivarUsuario(id, archivar, actor))
   })
   manejar('usuarios:resetearClave', async (id, claveTemporal) => {
     const actor = exigirRol('SUPER_ADMIN')
