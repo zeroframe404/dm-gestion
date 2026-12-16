@@ -7,6 +7,7 @@ import { diasEntre } from '../../../shared/polizas'
 import {
   avisarVtoActivo,
   calcularAlerta,
+  cuotasDeDeudor,
   fechaDeVencimiento,
   nombreDePeriodo,
   NOMBRE_COLOR,
@@ -18,7 +19,7 @@ import { coincideAlguno, dentroDelRango, mismoTextoDeFiltro } from '../../../sha
 import { claveDeCelda, claveDeFilaDeCelda } from '../../../shared/presencia'
 import { NOMBRE_RAMA, ramaDeVehiculo, type Rama } from '../../../shared/ramas'
 import { mismaSucursal } from '../../../shared/sucursales'
-import type { CampoEditable, FilaCartera, PlanillaDelMes as DatosPlanilla, ResumenCierreDeMes } from '../../../shared/tipos'
+import type { CampoEditable, DeudorDelMes, FilaCartera, PlanillaDelMes as DatosPlanilla, ResumenCierreDeMes } from '../../../shared/tipos'
 import { DialogoRechazo } from '../../componentes/DialogoRechazo'
 import { FiltroMultiple } from '../../componentes/FiltroMultiple'
 import { RangoDeFecha } from '../../componentes/RangoDeFecha'
@@ -30,6 +31,7 @@ import { usePuedeEditar } from '../../contexto/Permisos'
 import { useBloqueoDe, useReportarFoco } from '../../contexto/Presencia'
 import { useUsuarioActual } from '../../contexto/Sesion'
 import { DialogoBaja } from './DialogoBaja'
+import { DialogoDeDeudores } from './DialogoDeDeudores'
 import { DialogoDeshacerCierre } from './DialogoDeshacerCierre'
 import { DialogoPago } from './DialogoPago'
 import { PanelDetalle } from './PanelDetalle'
@@ -245,6 +247,24 @@ const FILTROS_VACIOS: Filtros = {
   contador: '',
 }
 
+const claveDeudoresVistos = (usuarioId: number) => `dm-deudores-vistos:${usuarioId}`
+
+function deudoresVistos(usuarioId: number): string | null {
+  try {
+    return localStorage.getItem(claveDeudoresVistos(usuarioId))
+  } catch {
+    return null
+  }
+}
+
+function guardarDeudoresVistos(usuarioId: number, periodo: string) {
+  try {
+    localStorage.setItem(claveDeudoresVistos(usuarioId), periodo)
+  } catch {
+    // Sin almacenamiento: el cartel volverá a aparecer, no pasa nada grave.
+  }
+}
+
 export function PlanillaDelMes() {
   const usuario = useUsuarioActual()
   const puedeEditarCartera = usePuedeEditar('cartera')
@@ -262,6 +282,9 @@ export function PlanillaDelMes() {
   const [bajaDe, setBajaDe] = useState<FilaCartera | null>(null)
   const [rechazoDe, setRechazoDe] = useState<FilaCartera | null>(null)
   const [deshaciendoCierre, setDeshaciendoCierre] = useState(false)
+  const [deudores, setDeudores] = useState<DeudorDelMes[]>([])
+  const [verDeudores, setVerDeudores] = useState(false)
+  const bajaDesdeDeudores = useRef(false)
 
   /**
    * `enSilencio` es la recarga que dispara el aviso en vivo cuando otra sucursal tocó este mes: no
@@ -428,6 +451,39 @@ export function PlanillaDelMes() {
   // Un mes cerrado y un permiso de sólo lectura se ven igual desde la planilla: no se toca nada.
   const soloLectura = (datos?.soloLectura ?? false) || !puedeEditarCartera
 
+  // Cartel de deudores: una vez por mes y por usuario, sólo para quien puede dar de baja y sólo en el mes más nuevo.
+  const periodoDeHoy = datos?.periodo ?? null
+  const esMesMasNuevo = datos != null && datos.periodos[0]?.periodo === datos.periodo
+  const puedeVerDeudores = usuario.rol !== 'EMPLEADO' && puedeEditarCartera
+  useEffect(() => {
+    if (!periodoDeHoy || !esMesMasNuevo || !puedeVerDeudores) return
+    if (deudoresVistos(usuario.id) === periodoDeHoy) return
+    let vigente = true
+    void window.dm.cartera.deudoresDelMes(periodoDeHoy).then((resultado) => {
+      if (!vigente || !resultado.ok || resultado.datos.deudores.length === 0) return
+      setDeudores(resultado.datos.deudores)
+      setVerDeudores(true)
+    })
+    return () => {
+      vigente = false
+    }
+  }, [periodoDeHoy, esMesMasNuevo, puedeVerDeudores, usuario.id])
+
+  const cerrarDeudores = useCallback(() => {
+    setVerDeudores(false)
+    if (periodoDeHoy) guardarDeudoresVistos(usuario.id, periodoDeHoy)
+  }, [periodoDeHoy, usuario.id])
+
+  /** Tras una baja desde el cartel: se pide la lista de nuevo y se reabre si queda alguien. */
+  const volverAPedirDeudores = useCallback(async () => {
+    if (!periodoDeHoy) return
+    const resultado = await window.dm.cartera.deudoresDelMes(periodoDeHoy)
+    if (resultado.ok && resultado.datos.deudores.length > 0) {
+      setDeudores(resultado.datos.deudores)
+      setVerDeudores(true)
+    }
+  }, [periodoDeHoy])
+
   /** Tocar el contador que ya está aplicado lo apaga: se vuelve a ver el mes entero. */
   const alternarContador = useCallback((contador: Contador) => {
     setFiltros((f) => ({ ...f, contador: f.contador === contador ? '' : contador }))
@@ -549,14 +605,24 @@ export function PlanillaDelMes() {
         id: 'alerta',
         titulo: 'Alerta',
         ancho: 156,
-        celda: ({ alerta }) => (
-          <span
-            title={alerta.detalle}
-            className={cx('inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2 py-0.5 text-xs font-semibold', CLASES_COLOR[alerta.color])}
-          >
-            <span className={cx('h-2 w-2 shrink-0 rounded-full', PUNTO_COLOR[alerta.color])} aria-hidden="true" />
-            <span className="truncate">{alerta.etiqueta || NOMBRE_COLOR[alerta.color]}</span>
-          </span>
+        celda: ({ alerta, fila }) => (
+          <>
+            <span
+              title={alerta.detalle}
+              className={cx('inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2 py-0.5 text-xs font-semibold', CLASES_COLOR[alerta.color])}
+            >
+              <span className={cx('h-2 w-2 shrink-0 rounded-full', PUNTO_COLOR[alerta.color])} aria-hidden="true" />
+              <span className="truncate">{alerta.etiqueta || NOMBRE_COLOR[alerta.color]}</span>
+            </span>
+            {cuotasDeDeudor(fila.deudaAnterior).length > 0 && (
+              <span
+                title="Debe cuotas de meses anteriores: se puede dar de baja"
+                className="ml-1 inline-flex shrink-0 items-center rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700"
+              >
+                Deudor
+              </span>
+            )}
+          </>
         ),
       },
       {
@@ -943,6 +1009,18 @@ export function PlanillaDelMes() {
           void cargar(periodo)
         }}
       />
+      <DialogoDeDeudores
+        abierto={verDeudores}
+        deudores={deudores}
+        alDarDeBaja={(filaId) => {
+          const fila = datos.filas.find((f) => f.filaId === filaId)
+          if (!fila) return
+          bajaDesdeDeudores.current = true
+          setVerDeudores(false)
+          setBajaDe(fila)
+        }}
+        alCerrar={cerrarDeudores}
+      />
       <DialogoPago
         fila={pagoDe}
         mediosDePago={datos.catalogos.mediosDePago}
@@ -957,11 +1035,22 @@ export function PlanillaDelMes() {
       />
       <DialogoBaja
         fila={bajaDe}
-        alCerrar={() => setBajaDe(null)}
+        alCerrar={() => {
+          setBajaDe(null)
+          // Si la baja se pidió desde el cartel de deudores y se canceló, el cartel vuelve.
+          if (bajaDesdeDeudores.current) {
+            bajaDesdeDeudores.current = false
+            setVerDeudores(true)
+          }
+        }}
         alDarDeBaja={(filaId, nombre) => {
           quitar(filaId)
           setBajaDe(null)
           setSeleccionada(null)
+          if (bajaDesdeDeudores.current) {
+            bajaDesdeDeudores.current = false
+            void volverAPedirDeudores()
+          }
           setAviso(`${nombre} pasó a Bajas de ${nombreDePeriodo(datos.periodo)}.`)
         }}
         alFallar={setError}
