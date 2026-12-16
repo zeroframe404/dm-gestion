@@ -152,6 +152,8 @@ test('los filtros de sucursal, compañía y deuda acotan el listado', async () =
   )
   assert.ok(conDeuda.filas.every((f) => f.conDeuda && f.estado === 'ACTIVO'))
   assert.ok(alDia.filas.every((f) => !f.conDeuda && f.estado === 'ACTIVO'))
+  assert.ok(conDeuda.filas.every((f) => /^\d{4}-\d{2}-\d{2}$/.test(f.deudaDesde ?? '')), 'todo el que debe dice desde cuándo')
+  assert.ok(alDia.filas.every((f) => f.deudaDesde === null))
   // El total no se mueve con los filtros: es cuántos clientes hay en la base.
   assert.equal(conDeuda.total, todos.filas.length)
 

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   AVISAR_VTO_APAGADO,
+  antiguedadDeDeuda,
   avisarVtoActivo,
   calcularAlerta,
   cuotasDeDeudor,
@@ -200,4 +201,17 @@ test('cuotasDeDeudor deja sólo desde noviembre 2026', () => {
   assert.deepEqual(cuotasDeDeudor(deuda), [{ periodo: '2026-11' }, { periodo: '2026-12' }])
   assert.deepEqual(cuotasDeDeudor([{ periodo: '2026-10' }]), [])
   assert.equal(cuotasDeDeudor(deuda, '2026-10').length, 3)
+})
+
+test('antiguedadDeDeuda dice hace cuánto se debe', () => {
+  const hoy = '2026-12-16'
+  assert.equal(antiguedadDeDeuda(null, hoy), null)
+  assert.equal(antiguedadDeDeuda('2026-12-20', hoy), 'Vence en 4 días')
+  assert.equal(antiguedadDeDeuda('2026-12-17', hoy), 'Vence mañana')
+  assert.equal(antiguedadDeDeuda('2026-12-16', hoy), 'Venció hoy')
+  assert.equal(antiguedadDeDeuda('2026-12-15', hoy), 'Debe hace 1 día')
+  assert.equal(antiguedadDeDeuda('2026-12-01', hoy), 'Debe hace 15 días')
+  assert.equal(antiguedadDeDeuda('2026-11-16', hoy), 'Debe hace 1 mes')
+  assert.equal(antiguedadDeDeuda('2026-08-05', hoy), 'Debe hace 4 meses')
+  assert.equal(antiguedadDeDeuda('2024-01-01', hoy), 'Debe hace 3 años')
 })
