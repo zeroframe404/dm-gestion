@@ -21,7 +21,7 @@ import {
   repararCuotasBajadasAMedias,
   repararCuotasDuplicadas,
 } from '../src/main/servicios/reparaciones'
-import { cerrarMesConLaBase, deshacerCierreConLaBase } from '../src/main/servicios/sincronizacion'
+import { abrirMesSiCorresponde, cerrarMesConLaBase, deshacerCierreConLaBase } from '../src/main/servicios/sincronizacion'
 import { estadoDelCierre } from '../src/main/servicios/deshacerCierre'
 import {
   reiniciarLecturaDeCierresDeshechos,
@@ -32,10 +32,11 @@ import { apurarAgrupadas, cuantasFallidas, cuantasPendientes } from '../src/main
 import { MotorDeSincronizacion } from '../src/main/sincronizacion/motor'
 import { PESTANA_CAJA_APP, PESTANA_PAGOS_APP } from '../src/main/sincronizacion/pestanasApp'
 import { sanearDireccion } from '../src/shared/direccion'
-import { hoyLocal } from '../src/shared/semaforo'
+import { hoyLocal, periodoDeHoy } from '../src/shared/semaforo'
 import type { DatosDeCliente, FilaCartera, SesionUsuario } from '../src/shared/tipos'
 import { CLIENTES, construirHojaDePrueba } from './hoja-de-prueba'
 import { HojaSimulada } from './hoja-simulada'
+import { testEnAgosto } from './ayuda'
 
 const DANIEL: SesionUsuario = { id: 1, nombre: 'Daniel Martínez', usuario: 'daniel', rol: 'SUPER_ADMIN', sucursal: { id: 4, nombre: 'Daniel' }, debeCambiarClave: false }
 const FEDE: SesionUsuario = { id: 2, nombre: 'Fede', usuario: 'fede', rol: 'EMPLEADO', sucursal: { id: 1, nombre: 'Dock Sud' }, debeCambiarClave: false }
@@ -165,7 +166,7 @@ async function subirTodo(pc: Computadora): Promise<void> {
 // Bajas
 // ---------------------------------------------------------------------------
 
-test('una baja hecha en una computadora saca la cuota de la planilla de la otra, y repetirla no la duplica', async () => {
+testEnAgosto('una baja hecha en una computadora saca la cuota de la planilla de la otra, y repetirla no la duplica', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const martinez = exigirFila(CLIENTES.martinez.nombre)
@@ -198,7 +199,7 @@ test('una baja hecha en una computadora saca la cuota de la planilla de la otra,
   cerrarTodo()
 })
 
-test('dos computadoras borran en el mismo minuto: cada una saca SU renglón aunque la grilla se haya corrido (12.6)', async () => {
+testEnAgosto('dos computadoras borran en el mismo minuto: cada una saca SU renglón aunque la grilla se haya corrido (12.6)', async () => {
   // El caso que duplicaba la cartera y la hacía distinta en cada PC. Lanús 1 lee la planilla, decide
   // borrar el renglón de López por su número, y ANTES de que ese borrado llegue Lanús 2 borra un
   // renglón más arriba: en la base todos los de abajo se corren uno. Hasta la 12.5 el número viejo
@@ -290,6 +291,73 @@ test('dos computadoras cierran el mes: sólo una crea la planilla nueva y la otr
   cerrarTodo()
 })
 
+test('abrirMesSiCorresponde abre todos los meses que faltan hasta el actual', async () => {
+  const { hoja, lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const resumen = await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) })
+  assert.ok(resumen, 'abrió al menos un mes')
+  // Desde agosto 2026 se abren como mucho 3 meses por pasada (tope de vueltas): el esperado no depende de cuándo se corra.
+  const esperado = periodoDeHoy() < '2026-11' ? periodoDeHoy() : '2026-11'
+  assert.equal(resumen.periodo, esperado)
+  assert.equal(planillaDelMes(null).periodo, esperado)
+  const periodos = periodosDisponibles().length
+  const filas = planillaDelMes(null).filas.length
+  const topeAnotado = lanus1.db.prepare(`SELECT COUNT(*) AS n FROM eventos_sync WHERE detalle LIKE '%tope%'`).get() as { n: number }
+  assert.equal(topeAnotado.n > 0, esperado !== periodoDeHoy(), 'si se llegó al tope de meses por pasada, queda anotado')
+  if (esperado === periodoDeHoy()) {
+    assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus1.motor.sincronizarAhora(true) }), null, 'ya está al día')
+  }
+  assert.equal(periodosDisponibles().length, periodos)
+  assert.equal(planillaDelMes(null).filas.length, filas, 'no se crean filas')
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde sin conexión no tira error ni cambia nada', async () => {
+  const { lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const antes = periodosDisponibles().map((p) => p.periodo)
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: null }), null)
+  assert.deepEqual(periodosDisponibles().map((p) => p.periodo), antes)
+  cerrarTodo()
+})
+
+test('abrirMesSiCorresponde: si la conexión se cae después de sincronizar, devuelve null sin error', async () => {
+  const { hoja, lanus1 } = await dosComputadoras()
+  en(lanus1)
+  const antes = periodosDisponibles().map((p) => p.periodo)
+  hoja.estructura = async () => {
+    throw new Error('ECONNRESET')
+  }
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: async () => undefined }), null)
+  assert.deepEqual(periodosDisponibles().map((p) => p.periodo), antes, 'no se abrió ningún mes')
+  cerrarTodo()
+})
+
+/** Abre en esa computadora todos los meses que faltan hasta el de hoy (varias pasadas: cada una tiene tope). */
+async function abrirHastaHoy(pc: Computadora, hoja: HojaSimulada): Promise<void> {
+  en(pc)
+  for (let pasada = 0; pasada < 20 && periodosDisponibles()[0]!.periodo < periodoDeHoy(); pasada += 1) {
+    await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => pc.motor.sincronizarAhora(true) })
+    await subirTodo(pc)
+  }
+  assert.equal(periodosDisponibles()[0]!.periodo, periodoDeHoy(), `${pc.nombre} llegó al mes de hoy`)
+}
+
+test('abrirMesSiCorresponde: la computadora atrasada se pone al día y NO abre el mes que viene', async () => {
+  const { hoja, lanus1, lanus2 } = await dosComputadoras()
+  // Lanús 1 ya abrió todos los meses hasta el de hoy; Lanús 2 sigue con lo que tenía (agosto 2026).
+  await abrirHastaHoy(lanus1, hoja)
+  const pestanasAntes = hoja.titulos()
+  en(lanus2)
+  assert.ok(periodosDisponibles()[0]!.periodo < periodoDeHoy(), 'Lanús 2 está atrasada')
+  // Con la sincronización de verdad: le trae los meses que abrió Lanús 1 y ahí se tiene que frenar.
+  assert.equal(await abrirMesSiCorresponde(DANIEL, { fuente: hoja, sincronizar: () => lanus2.motor.sincronizarAhora(true) }), null, 'no abrió nada ni mostró error')
+  assert.deepEqual(hoja.titulos(), pestanasAntes, 'la base no ganó ninguna pestaña')
+  assert.equal(periodosDisponibles()[0]!.periodo, periodoDeHoy(), 'Lanús 2 quedó en el mes de hoy, no en el que viene')
+  assert.ok(periodosDisponibles().every((p) => p.periodo <= periodoDeHoy()))
+  cerrarTodo()
+})
+
 /** Los ajustes compartidos de la base, en memoria: lo único que usa «deshacer cierre» además de la hoja. */
 function ajustesEnMemoria(): AlmacenDeAjustes & { valores: Map<string, unknown> } {
   const valores = new Map<string, unknown>()
@@ -363,7 +431,7 @@ test('deshacer el cierre saca el mes en las dos computadoras y se puede volver a
   cerrarTodo()
 })
 
-test('deshacer el cierre se niega si el mes nuevo ya tiene trabajo encima', async () => {
+testEnAgosto('deshacer el cierre se niega si el mes nuevo ya tiene trabajo encima', async () => {
   reiniciarLecturaDeCierresDeshechos()
   const { hoja, lanus1 } = await dosComputadoras()
   const ajustes = ajustesEnMemoria()
@@ -406,7 +474,7 @@ test('renombrar una pestaña no le cambia el _ID a nadie en ninguna computadora 
   cerrarTodo()
 })
 
-test('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otra computadora la olvida', async () => {
+testEnAgosto('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otra computadora la olvida', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -436,7 +504,7 @@ test('deshacer una baja saca el renglón de la pestaña BAJAS de verdad y la otr
   cerrarTodo()
 })
 
-test('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola hacia la pestaña real', async () => {
+testEnAgosto('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola hacia la pestaña real', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const lopez = exigirFila(CLIENTES.lopez.nombre)
@@ -468,7 +536,7 @@ test('un borrado que quedó apuntando a la pestaña inexistente vuelve a la cola
   cerrarTodo()
 })
 
-test('si el agregado se aplicó pero la respuesta se perdió, el reintento no deja dos renglones', async () => {
+testEnAgosto('si el agregado se aplicó pero la respuesta se perdió, el reintento no deja dos renglones', async () => {
   const { hoja, lanus1 } = await dosComputadoras()
   en(lanus1)
   const lopez = exigirFila(CLIENTES.lopez.nombre)
@@ -493,7 +561,7 @@ test('si el agregado se aplicó pero la respuesta se perdió, el reintento no de
   cerrarTodo()
 })
 
-test('una baja que la base tiene repetida se queda con una sola, acá y en la base', async () => {
+testEnAgosto('una baja que la base tiene repetida se queda con una sola, acá y en la base', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const suarez = exigirFila(CLIENTES.suarez.nombre)
@@ -539,7 +607,7 @@ test('una cuota que la base tiene repetida se queda con una sola: la planilla de
   cerrarTodo()
 })
 
-test('de dos cuotas repetidas queda la que tiene el cobro: no se pierde plata cobrada', async () => {
+testEnAgosto('de dos cuotas repetidas queda la que tiene el cobro: no se pierde plata cobrada', async () => {
   const { lanus1 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -583,7 +651,7 @@ test('de dos cuotas repetidas sin nada colgando queda la de más arriba en la ho
 // Pagos
 // ---------------------------------------------------------------------------
 
-test('el pago que cobra una computadora aparece en la caja del día de la otra, con quién lo cobró', async () => {
+testEnAgosto('el pago que cobra una computadora aparece en la caja del día de la otra, con quién lo cobró', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const pestana = hojaDeImputados()
@@ -642,7 +710,7 @@ test('los pagos que habían quedado sólo en una computadora se encolan solos al
   cerrarTodo()
 })
 
-test('los administradores ven la caja y la rendición de todas las sucursales; un empleado, sólo la suya', async () => {
+testEnAgosto('los administradores ven la caja y la rendición de todas las sucursales; un empleado, sólo la suya', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   registrarPago(exigirFila(CLIENTES.gonzalez.nombre).filaId, { fecha: '2026-08-12', importe: '$ 24.420', medioDePago: 'EFECTIVO' }, MILAGROS)
@@ -709,7 +777,7 @@ test('las computadoras de esta prueba quedan cerradas', () => {
   cerrarTodo()
 })
 
-test('un cobro IMPUTADO viaja por la columna COBRO de APP PAGOS, y en la otra computadora la fila tampoco figura paga', async () => {
+testEnAgosto('un cobro IMPUTADO viaja por la columna COBRO de APP PAGOS, y en la otra computadora la fila tampoco figura paga', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const gonzalez = exigirFila(CLIENTES.gonzalez.nombre)
@@ -769,7 +837,7 @@ test('CUANDO PAGO, OBS PAGO y el día de vencimiento que se cargan en una comput
   cerrarTodo()
 })
 
-test('el pago cobrado en una computadora queda atado a su fila en la otra, y anularlo la deja debiendo en las dos', async () => {
+testEnAgosto('el pago cobrado en una computadora queda atado a su fila en la otra, y anularlo la deja debiendo en las dos', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const rodriguez = exigirFila(CLIENTES.rodriguez.nombre)
@@ -800,7 +868,7 @@ test('el pago cobrado en una computadora queda atado a su fila en la otra, y anu
   cerrarTodo()
 })
 
-test('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que esta computadora no subió', async () => {
+testEnAgosto('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que esta computadora no subió', async () => {
   const { lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   const rodriguez = exigirFila(CLIENTES.rodriguez.nombre)
@@ -836,7 +904,7 @@ test('la reparación completa lo que la bajada dejaba a medias, sin tocar lo que
   cerrarTodo()
 })
 
-test('la caja chica que carga un mostrador es la misma en la otra computadora del mostrador', async () => {
+testEnAgosto('la caja chica que carga un mostrador es la misma en la otra computadora del mostrador', async () => {
   const { hoja, lanus1, lanus2 } = await dosComputadoras()
   en(lanus1)
   // Milagros abre la caja, cobra en efectivo y anota un gasto del cajón.

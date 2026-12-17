@@ -37,6 +37,11 @@ export interface Usuario {
   sucursalId: number
   sucursalNombre: string
   activo: boolean
+  /**
+   * Archivado: ya no trabaja en la agencia, así que sale de la lista principal (sigue en «Archivados»,
+   * con todo su historial) y no puede ingresar. Un archivado siempre está también desactivado.
+   */
+  archivado: boolean
   debeCambiarClave: boolean
   creadoEn: string
   actualizadoEn: string
@@ -923,6 +928,8 @@ export interface CatalogosCartera {
 export interface PlanillaDelMes {
   periodo: string
   soloLectura: boolean
+  /** Sólo un EMPLEADO: el mes de hoy todavía no lo abrió un administrador, así que no puede trabajar. */
+  esperandoApertura: boolean
   filas: FilaCartera[]
   catalogos: CatalogosCartera
   /** Días de cobertura financiera por compañía normalizada, para calcular el semáforo. */
@@ -1018,6 +1025,28 @@ export interface CuotaAdeudada {
   cuotaMonto: number | null
   /** La agencia ya se la pagó a la compañía; falta que el cliente la pague. */
   imputada: boolean
+}
+
+/** Una póliza con cuotas de deudor en el mes abierto (ver `deudoresDelMes`). Una fila por póliza. */
+export interface DeudorDelMes {
+  /** La fila del mes abierto: es la que recibe «Dar de baja». */
+  filaId: string
+  polizaId: number
+  nombre: string | null
+  documento: string | null
+  compania: string | null
+  numeroPoliza: string | null
+  patente: string | null
+  sucursal: string | null
+  /** Las cuotas que debe desde `PRIMER_MES_DE_DEUDORES`, de la más vieja a la más nueva. */
+  cuotas: CuotaAdeudada[]
+  /** Suma de los montos de las cuotas; `null` si alguna no tiene monto. */
+  total: number | null
+}
+
+export interface ListaDeDeudoresDelMes {
+  periodo: string
+  deudores: DeudorDelMes[]
 }
 
 /** Un pago adelantado que espera a una fila de la planilla (ver `FilaCartera.pagoAdelantado`). */
@@ -1581,6 +1610,8 @@ export interface FilaCliente {
   vehiculos: number
   /** true si tiene alguna cuota del mes abierto sin pagar y sin débito automático. */
   conDeuda: boolean
+  /** Vencimiento más viejo de lo que debe ('AAAA-MM-DD'): de ahí sale «debe hace …». Null si no tiene deuda o no se sabe. */
+  deudaDesde: string | null
   /** Compañías de sus pólizas activas, para el filtro. */
   companias: string[]
   estado: EstadoDeCliente
@@ -5066,7 +5097,32 @@ export interface FiltrosDelLogDeMensajes {
   desde: string | null
   hasta: string | null
   texto: string
+  /**
+   * Franja horaria «HH:MM» (hora de esta computadora), de cualquier día del rango de fechas: sirve para
+   * ver, por ejemplo, lo que se escribió fuera del horario de la agencia. Si «desde» es más tarde que
+   * «hasta» la franja cruza la medianoche (22:00 a 06:00).
+   */
+  horaDesde?: string | null
+  horaHasta?: string | null
   pagina: number
+}
+
+/** Qué hoja sacar del registro: la tabla tal cual, o los mensajes leídos como conversaciones. */
+export type FormatoDelRegistroImpreso = 'registro' | 'conversaciones'
+
+export interface PedidoDeImpresionDelRegistro {
+  /** Los mismos filtros de la pantalla; la página no cuenta: se imprime todo lo que los cumple. */
+  filtros: Omit<FiltrosDelLogDeMensajes, 'pagina'>
+  formato: FormatoDelRegistroImpreso
+}
+
+export interface ResultadoDeImpresionDelRegistro {
+  /** false si la persona canceló el diálogo de impresión. */
+  impreso: boolean
+  /** Cuántos mensajes salieron en la hoja. */
+  cantidad: number
+  /** true si había más que el tope y se imprimieron sólo los primeros. */
+  truncado: boolean
 }
 
 export interface RenglonDelLogDeMensajes {

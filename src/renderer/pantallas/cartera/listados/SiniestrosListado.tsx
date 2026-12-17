@@ -195,7 +195,7 @@ export default function SiniestrosListado() {
       {error && <Alerta tono="error">{error}</Alerta>}
       {aviso && <Alerta tono="exito">{aviso}</Alerta>}
 
-      <PanelDeFiltros alBuscar={buscar} alLimpiar={limpiar} buscando={cargando}>
+      <PanelDeFiltros abiertoPorDefecto alBuscar={buscar} alLimpiar={limpiar} buscando={cargando}>
         <GrillaDeFiltros columnas={3}>
           <CampoDeFiltro etiqueta="Buscar">
             <input

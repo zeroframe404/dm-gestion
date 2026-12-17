@@ -100,4 +100,6 @@ export const HUELLAS_POR_VERSION: Record<number, string> = {
   41: '53c3ce9a8cda8e98',
   // La 42 crea `cotizaciones_hechas`: el registro de lo cotizado en el Multicotizador.
   42: '20124bf4b046e172',
+  43: 'f54e238ee7c65a6d',
+  44: '70dd917cc04eee89',
 }

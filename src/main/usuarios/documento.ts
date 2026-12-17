@@ -22,6 +22,12 @@ export interface UsuarioRemoto {
   /** Por nombre: las cuatro sucursales se siembran iguales en todas las computadoras. */
   sucursal: string
   activo: boolean
+  /**
+   * Archivado (ver `Usuario.archivado`). Se guarda SIEMPRE junto con `activo: false`: una versión
+   * anterior del programa no conoce este campo, y al escribir el archivo lo pierde, pero el usuario
+   * sigue desactivado y no puede ingresar; sólo vuelve a verse en la lista principal.
+   */
+  archivado?: boolean
   debeCambiarClave: boolean
   creadoEn: string
   actualizadoEn: string
@@ -114,7 +120,9 @@ function leerUsuario(crudo: unknown, posicion: number): UsuarioRemoto {
     claveHash: textoObligatorio(u.claveHash, 'claveHash', contexto),
     rol: rol as Rol,
     sucursal,
-    activo: u.activo !== false,
+    // Un archivado nunca puede quedar activo, aunque el archivo se haya editado a mano.
+    activo: u.activo !== false && u.archivado !== true,
+    archivado: u.archivado === true,
     debeCambiarClave: u.debeCambiarClave === true,
     creadoEn: typeof u.creadoEn === 'string' ? u.creadoEn : '',
     actualizadoEn: typeof u.actualizadoEn === 'string' ? u.actualizadoEn : '',
@@ -293,7 +301,26 @@ export function cambiarActivo(documento: DocumentoUsuarios, id: number, activo: 
       throw new ErrorDeNegocio('Tiene que quedar al menos un superadministrador activo.')
     }
   }
+  if (activo && actual.archivado) {
+    throw new ErrorDeNegocio('Ese usuario está archivado: primero hay que restaurarlo.')
+  }
   return reemplazar(documento, { ...actual, activo, actualizadoEn: ahora })
+}
+
+/**
+ * Archiva o restaura a un usuario. Archivar lo desactiva (no puede ingresar) y lo saca de la lista
+ * principal; restaurar lo devuelve a la lista pero DESACTIVADO: activarlo de nuevo es una decisión aparte.
+ */
+export function archivarUsuario(documento: DocumentoUsuarios, id: number, archivar: boolean, actorId: number, ahora: string): Cambio {
+  const actual = exigirUsuario(documento, id)
+  if (archivar) {
+    if (actual.id === actorId) throw new ErrorDeNegocio('No podés archivar tu propio usuario.')
+    if (actual.rol === 'SUPER_ADMIN' && actual.activo && contarOtrosSuperAdminsActivos(documento, actual.id) === 0) {
+      throw new ErrorDeNegocio('Tiene que quedar al menos un superadministrador activo.')
+    }
+    return reemplazar(documento, { ...actual, activo: false, archivado: true, actualizadoEn: ahora })
+  }
+  return reemplazar(documento, { ...actual, archivado: false, actualizadoEn: ahora })
 }
 
 /**

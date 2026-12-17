@@ -118,12 +118,31 @@ export async function editarUsuario(id: unknown, datos: unknown, actor: SesionUs
   return actualizado
 }
 
+export async function archivarUsuario(id: unknown, archivar: unknown, actor: SesionUsuario): Promise<Usuario> {
+  const idValido = enteroPositivo(id, 'El usuario')
+  const archivarValido = booleano(archivar, 'El estado')
+  if (compartida.usaBaseCompartida()) return compartida.archivarUsuario(actor, idValido, archivarValido)
+
+  const fila = exigirFila(idValido)
+  if (archivarValido) {
+    if (fila.id === actor.id) throw new ErrorDeNegocio('No podés archivar tu propio usuario.')
+    if (fila.rol === 'SUPER_ADMIN' && fila.activo === 1 && contarOtrosSuperAdminsActivos(fila.id) === 0) {
+      throw new ErrorDeNegocio('Tiene que quedar al menos un superadministrador activo.')
+    }
+    db().prepare(`UPDATE usuarios SET archivado = 1, activo = 0, actualizado_en = ${AHORA_SQL} WHERE id = ?`).run(idValido)
+  } else {
+    db().prepare(`UPDATE usuarios SET archivado = 0, actualizado_en = ${AHORA_SQL} WHERE id = ?`).run(idValido)
+  }
+  return aUsuario(exigirFila(idValido))
+}
+
 export async function cambiarActivo(id: unknown, activo: unknown, actor: SesionUsuario): Promise<Usuario> {
   const idValido = enteroPositivo(id, 'El usuario')
   const activoValido = booleano(activo, 'El estado')
   if (compartida.usaBaseCompartida()) return compartida.cambiarActivo(actor, idValido, activoValido)
 
   const fila = exigirFila(idValido)
+  if (activoValido && fila.archivado === 1) throw new ErrorDeNegocio('Ese usuario está archivado: primero hay que restaurarlo.')
   if (!activoValido) {
     if (fila.id === actor.id) throw new ErrorDeNegocio('No podés desactivar tu propio usuario.')
     if (fila.rol === 'SUPER_ADMIN' && fila.activo === 1 && contarOtrosSuperAdminsActivos(fila.id) === 0) {

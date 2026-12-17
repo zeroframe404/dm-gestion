@@ -24,6 +24,14 @@ import type {
 } from './horario'
 import type { AutorizacionesIp } from './autorizacionIp'
 import type {
+  AlertaDeSeguridad,
+  ConfigDeSeguridad,
+  EventoDeSeguridad,
+  PanelDeSeguridad,
+  SesionAbierta,
+  UsuarioSinIngresar,
+} from './seguridad'
+import type {
   ArchivoDeDenuncia,
   CambiosDeMiLink,
   DenunciaDeMiLink,
@@ -41,7 +49,7 @@ import type { MatrizPermisos } from './permisos'
 import type { Catalogos } from './catalogos'
 import type { Marca } from './marca'
 import type { EstadoDeLicencia, PuestoOcupado } from './licencia'
-import type { EstadoDelAsistente, PreguntaAlAsistente, RespuestaDelAsistente } from './asistente'
+import type { EstadoDelAsistente, FiltrosDelRegistroDeIa, PedidoDeResolverAccion, PreguntaAlAsistente, RegistroDeIa, RespuestaDelAsistente, ResultadoDeAccion } from './asistente'
 import type {
   EstadoDeApisDeAsegurados,
   FilaDeAsegurado,
@@ -70,6 +78,8 @@ import type {
   ConversacionInterna,
   EstadoDeMensajeria,
   FiltrosDelLogDeMensajes,
+  PedidoDeImpresionDelRegistro,
+  ResultadoDeImpresionDelRegistro,
   HiloDeMensajes,
   LogDeMensajes,
   MensajeInterno,
@@ -217,6 +227,7 @@ import type {
   PlantillaAviso,
   ResultadoDeReactivacion,
   ResumenCierreDeMes,
+  ListaDeDeudoresDelMes,
   ResumenDeshacerCierre,
   EstadoDelCierreDeMes,
   // Avisos de rechazo del débito automático.
@@ -355,6 +366,7 @@ export interface Canales {
   'usuarios:crear': (datos: DatosNuevoUsuario) => Resultado<Usuario>
   'usuarios:editar': (id: number, datos: DatosEdicionUsuario) => Resultado<Usuario>
   'usuarios:cambiarActivo': (id: number, activo: boolean) => Resultado<Usuario>
+  'usuarios:archivar': (id: number, archivar: boolean) => Resultado<Usuario>
   'usuarios:resetearClave': (id: number, claveTemporal: string) => Resultado<Usuario>
   /** Estado de la base compartida para la pantalla Usuarios. Con `comprobar` sincroniza primero. */
   'usuarios:estado': (comprobar: boolean) => Resultado<EstadoDeUsuarios>
@@ -454,7 +466,10 @@ export interface Canales {
   'cartera:reactivarBaja': (bajaId: number, cambios?: CambiosDeReactivacion) => Resultado<ResultadoDeReactivacion>
   /** `periodo`: un mes puntual, `null` las bajas sin mes y `''` TODAS las bajas de cualquier mes. */
   'cartera:bajas': (periodo: string | null) => Resultado<FilaBaja[]>
+  /** Las pólizas del mes (`null` = el abierto) que dejaron impagos meses anteriores, desde noviembre 2026. */
+  'cartera:deudoresDelMes': (periodo: string | null) => Resultado<ListaDeDeudoresDelMes>
   'cartera:cerrarMes': () => Resultado<ResumenCierreDeMes>
+  'cartera:abrirMesAutomatico': () => Resultado<ResumenCierreDeMes | null>
   /** Si el último cierre de mes se puede deshacer y, si no, por qué. Sólo para el super administrador. */
   'cartera:estadoDelCierre': () => Resultado<EstadoDelCierreDeMes>
   /** Vuelve atrás el último «Cerrar mes»: saca el mes que abrió. Sólo el super administrador. */
@@ -857,6 +872,8 @@ export interface Canales {
   'mensajes:estado': () => Resultado<EstadoDeMensajeria>
   /** El registro de todos los mensajes de todos. Sólo SUPER_ADMIN; el corte lo hace el servidor. */
   'mensajes:registro': (filtros: FiltrosDelLogDeMensajes) => Resultado<LogDeMensajes>
+  /** Manda a la impresora A4 todo lo que cumple los filtros del registro. Sólo SUPER_ADMIN. */
+  'mensajes:imprimirRegistro': (pedido: PedidoDeImpresionDelRegistro) => Resultado<ResultadoDeImpresionDelRegistro>
 
   // Tareas
   'tareas:listar': (filtros: FiltrosTareas) => Resultado<ListadoTareas>
@@ -1121,6 +1138,8 @@ export interface Canales {
   'miLink:actualizarSolicitud': (id: string, cambios: { estado?: EstadoDeSolicitud; nota?: string }) => Resultado<SolicitudDeMiLink>
   'miLink:denuncias': (filtros: FiltrosDeMiLink) => Resultado<DenunciaDeMiLink[]>
   'miLink:actualizarDenuncia': (id: string, cambios: { estado?: EstadoDeDenuncia; nota?: string }) => Resultado<DenunciaDeMiLink>
+  /** Borra una denuncia (y sus adjuntos) del servidor. No se puede deshacer. */
+  'miLink:eliminarDenuncia': (id: string) => Resultado<void>
   /** Baja el adjunto de una denuncia a una carpeta temporal y lo abre con el programa del sistema. */
   'miLink:abrirArchivo': (archivo: ArchivoDeDenuncia) => Resultado<void>
   /** `usuario`: '' = la sucursal de trabajo, 'todos' o el nombre de otra sucursal (sólo el superadministrador). */
@@ -1175,6 +1194,21 @@ export interface Canales {
   'ips:autorizar': (ip: string, nombre: string) => Resultado<AutorizacionesIp>
   /** Saca una IP de la lista. */
   'ips:desautorizar': (id: string) => Resultado<AutorizacionesIp>
+
+  // Ciberseguridad: registro, configuración, alertas, sesiones y revisión de usuarios (ver servicios/seguridad.ts).
+  /** La configuración vigente: la lee cualquier sesión (la usa para el cierre por inactividad). */
+  'seguridad:config': () => Resultado<ConfigDeSeguridad>
+  'seguridad:guardarConfig': (datos: Pick<ConfigDeSeguridad, 'inactividadMin' | 'claveLargoMin' | 'umbralExportaciones'>) => Resultado<ConfigDeSeguridad>
+  /** El resumen de la pantalla de Ciberseguridad. SUPER_ADMIN. */
+  'seguridad:panel': () => Resultado<PanelDeSeguridad>
+  'seguridad:eventos': (filtros: { tipo?: string; usuario?: string; desde?: string; hasta?: string }) => Resultado<EventoDeSeguridad[]>
+  'seguridad:alertas': () => Resultado<AlertaDeSeguridad[]>
+  'seguridad:sesiones': () => Resultado<SesionAbierta[]>
+  /** Cierra la sesión de otra persona; devuelve la lista actualizada. */
+  'seguridad:cerrarSesion': (id: string) => Resultado<SesionAbierta[]>
+  'seguridad:sinIngresar': () => Resultado<UsuarioSinIngresar[]>
+  /** La pantalla detectó inactividad: anota y cierra la sesión de esta computadora. */
+  'seguridad:cerrarPorInactividad': () => Resultado<null>
 
   // Cartera → Galeno NOVEDADES (15.4). Distinto canal y distinto nombre que el bloque de arriba a
   // propósito: esto NO es la API REST de Galeno (cotización/emisión), es la sincronización con el
@@ -1288,6 +1322,8 @@ export interface Canales {
   /** Si está listo. Lo pide cualquiera con sesión; sin ningún secreto adentro. */
   'asistente:estado': () => Resultado<EstadoDelAsistente>
   'asistente:preguntar': (pregunta: PreguntaAlAsistente) => Resultado<RespuestaDelAsistente>
+  'asistente:resolverAccion': (pedido: PedidoDeResolverAccion) => Resultado<ResultadoDeAccion>
+  'asistente:registro': (filtros: FiltrosDelRegistroDeIa) => Resultado<RegistroDeIa>
   /** Sólo el superadministrador: carga la clave de Anthropic y la manda al VPS para las demás computadoras. */
   'asistente:guardarClave': (claveApi: string) => Resultado<EstadoDelAsistente>
   'asistente:borrarClave': () => Resultado<EstadoDelAsistente>

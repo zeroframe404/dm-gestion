@@ -269,6 +269,35 @@ export function periodoDeHoy(fecha = new Date()): string {
   return hoyLocal(fecha).slice(0, 7)
 }
 
+/** Primer mes desde el que se marca y se lista a los deudores: nada anterior cuenta. */
+export const PRIMER_MES_DE_DEUDORES = '2026-11'
+
+/** Las cuotas adeudadas que cuentan para «deudor» (período >= desde). Es deudor si queda alguna. */
+export function cuotasDeDeudor<T extends { periodo: string }>(
+  deuda: ReadonlyArray<T>,
+  desde = PRIMER_MES_DE_DEUDORES,
+): T[] {
+  return deuda.filter((c) => c.periodo >= desde)
+}
+
+/**
+ * «Hace cuánto» debe alguien, a partir del vencimiento más viejo de lo que le falta pagar.
+ * Hasta un mes se cuenta en días; después en meses (de a 30 días) y, desde los dos años, en años.
+ * Una cuota que todavía no venció no es atraso: dice cuándo vence.
+ */
+export function antiguedadDeDeuda(desde: string | null, hoy: string): string | null {
+  if (!desde) return null
+  const dias = Math.round((Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000)
+  if (Number.isNaN(dias)) return null
+  if (dias < 0) return dias === -1 ? 'Vence mañana' : `Vence en ${-dias} días`
+  if (dias === 0) return 'Venció hoy'
+  if (dias === 1) return 'Debe hace 1 día'
+  if (dias < 30) return `Debe hace ${dias} días`
+  const meses = Math.floor(dias / 30)
+  if (meses < 24) return meses === 1 ? 'Debe hace 1 mes' : `Debe hace ${meses} meses`
+  return `Debe hace ${Math.floor(meses / 12)} años`
+}
+
 /** Período siguiente a uno dado ('2026-08' → '2026-09'). */
 export function periodoSiguiente(periodo: string): string {
   const anio = Number(periodo.slice(0, 4))

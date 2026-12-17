@@ -26,6 +26,7 @@ export interface ApiDm {
     crear: Remota<'usuarios:crear'>
     editar: Remota<'usuarios:editar'>
     cambiarActivo: Remota<'usuarios:cambiarActivo'>
+    archivar: Remota<'usuarios:archivar'>
     resetearClave: Remota<'usuarios:resetearClave'>
     estado: Remota<'usuarios:estado'>
     subirLocales: Remota<'usuarios:subirLocales'>
@@ -82,7 +83,9 @@ export interface ApiDm {
     deshacerBaja: Remota<'cartera:deshacerBaja'>
     reactivarBaja: Remota<'cartera:reactivarBaja'>
     bajas: Remota<'cartera:bajas'>
+    deudoresDelMes: Remota<'cartera:deudoresDelMes'>
     cerrarMes: Remota<'cartera:cerrarMes'>
+    abrirMesAutomatico: Remota<'cartera:abrirMesAutomatico'>
     estadoDelCierre: Remota<'cartera:estadoDelCierre'>
     deshacerCierre: Remota<'cartera:deshacerCierre'>
     historialDeFila: Remota<'cartera:historialDeFila'>
@@ -351,6 +354,7 @@ export interface ApiDm {
     borrarAdjunto: Remota<'mensajes:borrarAdjunto'>
     estado: Remota<'mensajes:estado'>
     registro: Remota<'mensajes:registro'>
+    imprimirRegistro: Remota<'mensajes:imprimirRegistro'>
     /** Llegó un mensaje nuevo de otra persona: acá es donde suena la campana. */
     alLlegarAlguno: Suscripcion<'mensajes:llegaron'>
     /** Se movió un tilde o salió algo de la cola: se redibuja y no suena nada. */
@@ -527,6 +531,7 @@ export interface ApiDm {
     actualizarSolicitud: Remota<'miLink:actualizarSolicitud'>
     denuncias: Remota<'miLink:denuncias'>
     actualizarDenuncia: Remota<'miLink:actualizarDenuncia'>
+    eliminarDenuncia: Remota<'miLink:eliminarDenuncia'>
     abrirArchivo: Remota<'miLink:abrirArchivo'>
     metricas: Remota<'miLink:metricas'>
     abrirPagina: Remota<'miLink:abrirPagina'>
@@ -555,6 +560,18 @@ export interface ApiDm {
     puestos: Remota<'licencia:puestos'>
     liberar: Remota<'licencia:liberar'>
     alCambiar: Suscripcion<'licencia:cambio'>
+  }
+  /** Ciberseguridad: registro, configuración, alertas y sesiones. Ver canales.ts. */
+  seguridad: {
+    config: Remota<'seguridad:config'>
+    guardarConfig: Remota<'seguridad:guardarConfig'>
+    panel: Remota<'seguridad:panel'>
+    eventos: Remota<'seguridad:eventos'>
+    alertas: Remota<'seguridad:alertas'>
+    sesiones: Remota<'seguridad:sesiones'>
+    cerrarSesion: Remota<'seguridad:cerrarSesion'>
+    sinIngresar: Remota<'seguridad:sinIngresar'>
+    cerrarPorInactividad: Remota<'seguridad:cerrarPorInactividad'>
   }
   /** Autorizaciones de IP (Ciberseguridad). Ver canales.ts. */
   ips: {
@@ -668,6 +685,8 @@ export interface ApiDm {
   asistente: {
     estado: Remota<'asistente:estado'>
     preguntar: Remota<'asistente:preguntar'>
+    resolverAccion: Remota<'asistente:resolverAccion'>
+    registro: Remota<'asistente:registro'>
     guardarClave: Remota<'asistente:guardarClave'>
     borrarClave: Remota<'asistente:borrarClave'>
   }

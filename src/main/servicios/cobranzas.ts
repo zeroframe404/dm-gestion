@@ -35,6 +35,7 @@ import {
   idDelAdelantoDeLaCuota,
   idDelPagoDeLaCuota,
   periodosDisponibles,
+  exigirQueElMesEsteAbierto,
   prepararAvisoDeCuota,
   registrarPago,
   SELECT_PLANILLA,
@@ -508,6 +509,7 @@ export function numeroDeTicketDelPago(pagoId: unknown, numero: unknown, actor: S
 
 /** Anula un pago cargado por error y devuelve la caja de ese día ya rehecha. */
 export function anularPago(pagoId: unknown, motivo: unknown, actor: SesionUsuario): CajaDelDia {
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const id = enteroPositivo(pagoId, 'El pago')
   const dia = diaDelPago(id)
   sucursalParaLaCaja(dia.sucursal, actor)

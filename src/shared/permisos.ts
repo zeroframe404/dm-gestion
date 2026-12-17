@@ -123,6 +123,12 @@ export interface OpcionesDeRol {
   puedeSolicitar: boolean
   /** Ve los pedidos de los demás y decide: lectura y escritura, sólo lectura o denegar. */
   puedeResolver: boolean
+  /**
+   * La IA del programa puede, además de consultar, agregar, modificar y eliminar datos (siempre con
+   * confirmación de la persona) y armar archivos descargables (PDF y Excel). Sólo tiene sentido en
+   * roles de administrador: un rol con base de usuario nunca lo tiene. El superadministrador lo tiene siempre.
+   */
+  iaAvanzada: boolean
 }
 
 export interface MatrizPermisos {
@@ -145,7 +151,7 @@ function todas(nivel: Nivel): PermisosDeUnRol {
 }
 
 export function opcionesPorDefecto(clave: string): OpcionesDeRol {
-  return { puedeSolicitar: false, puedeResolver: clave === 'ADMIN' }
+  return { puedeSolicitar: false, puedeResolver: clave === 'ADMIN', iaAvanzada: false }
 }
 
 /**
@@ -252,6 +258,7 @@ export function normalizarMatriz(crudo: unknown): MatrizPermisos {
     base.opciones[clave] = {
       puedeSolicitar: typeof dado?.puedeSolicitar === 'boolean' ? dado.puedeSolicitar : porDefecto.puedeSolicitar,
       puedeResolver: typeof dado?.puedeResolver === 'boolean' ? dado.puedeResolver : porDefecto.puedeResolver,
+      iaAvanzada: typeof dado?.iaAvanzada === 'boolean' ? dado.iaAvanzada : porDefecto.iaAvanzada,
     }
   }
 
@@ -293,7 +300,7 @@ export function permisosDelRol(matriz: MatrizPermisos, rol: Rol, usuario?: strin
 
 /** Qué puede hacer este usuario con las autorizaciones puntuales. El SUPER_ADMIN siempre resuelve. */
 export function opcionesDe(matriz: MatrizPermisos, rol: Rol, usuario?: string | null): OpcionesDeRol {
-  if (rol === 'SUPER_ADMIN') return { puedeSolicitar: false, puedeResolver: true }
+  if (rol === 'SUPER_ADMIN') return { puedeSolicitar: false, puedeResolver: true, iaAvanzada: true }
   const clave = claveDeRol(matriz, rol, usuario)
   return matriz.opciones[clave] ?? opcionesPorDefecto(clave)
 }

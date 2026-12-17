@@ -32,6 +32,8 @@ export interface EstadoDelAsistente {
   /** Los últimos 4 caracteres de la clave, para reconocerla. Sólo al superadministrador; si no, ''. */
   finDeLaClave: string
   actualizadoEn: string | null
+  /** Tiene la «IA avanzada»: puede proponer cambios y armar PDF y Excel (ver Administración → Permisos). */
+  iaAvanzada: boolean
 }
 
 export interface PreguntaAlAsistente {
@@ -46,6 +48,137 @@ export interface RespuestaDelAsistente {
   esfuerzo: EsfuerzoDelAsistente
   /** Qué consultó para contestar, en palabras de la agencia («Buscó clientes», «Miró la mora»…). */
   consultas: string[]
+  /** Cambios o archivos que la IA propone: no se hizo NADA hasta que la persona confirma cada uno. */
+  acciones: AccionPropuesta[]
+  /** Gráficos y tableros para dibujar en el chat. Todos los roles los ven; no se descargan. */
+  visuales: VisualDelAsistente[]
+}
+
+// ---------------------------------------------------------------------------
+// Acciones propuestas (IA avanzada)
+// ---------------------------------------------------------------------------
+
+export type TipoDeAccion = 'agregar' | 'modificar' | 'eliminar' | 'archivo'
+
+export interface AccionPropuesta {
+  id: string
+  tipo: TipoDeAccion
+  /** «Crear la tarea “Llamar a Pérez”». */
+  titulo: string
+  /** Renglones con el detalle exacto de lo que se va a hacer. */
+  detalle: string[]
+}
+
+export interface PedidoDeResolverAccion {
+  conversacionId: string
+  accionId: string
+  confirmar: boolean
+}
+
+export interface ResultadoDeAccion {
+  accionId: string
+  estado: 'hecha' | 'cancelada' | 'fallo'
+  texto: string
+}
+
+// ---------------------------------------------------------------------------
+// Gráficos y tableros
+// ---------------------------------------------------------------------------
+
+export const TIPOS_DE_GRAFICO = ['barras', 'lineas', 'torta'] as const
+export type TipoDeGrafico = (typeof TIPOS_DE_GRAFICO)[number]
+
+export interface GraficoDelAsistente {
+  tipo: TipoDeGrafico
+  titulo: string
+  etiquetas: string[]
+  series: Array<{ nombre: string; valores: number[] }>
+  /** «$», «%», «»… se antepone al valor en el tooltip. */
+  unidad: string
+}
+
+export interface TarjetaDelTablero {
+  titulo: string
+  valor: string
+  detalle: string
+}
+
+export type VisualDelAsistente =
+  | ({ clase: 'grafico' } & GraficoDelAsistente)
+  | { clase: 'tablero'; titulo: string; tarjetas: TarjetaDelTablero[]; graficos: GraficoDelAsistente[] }
+
+const MAXIMO_DE_PUNTOS = 60
+const MAXIMO_DE_SERIES = 6
+
+/** Revisa lo que mandó la IA antes de dibujarlo: nunca se confía en la forma. */
+export function validarGrafico(crudo: unknown): GraficoDelAsistente | null {
+  const g = crudo as Partial<GraficoDelAsistente> | null
+  if (!g || typeof g !== 'object') return null
+  const tipo = (TIPOS_DE_GRAFICO as readonly string[]).includes(String(g.tipo)) ? (g.tipo as TipoDeGrafico) : 'barras'
+  const etiquetas = Array.isArray(g.etiquetas) ? g.etiquetas.slice(0, MAXIMO_DE_PUNTOS).map((e) => String(e).slice(0, 40)) : []
+  const series = (Array.isArray(g.series) ? g.series : [])
+    .slice(0, MAXIMO_DE_SERIES)
+    .map((serie) => ({
+      nombre: String(serie?.nombre ?? '').slice(0, 40) || 'Serie',
+      valores: (Array.isArray(serie?.valores) ? serie.valores : []).slice(0, etiquetas.length).map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0)),
+    }))
+    .filter((serie) => serie.valores.length > 0)
+  if (etiquetas.length === 0 || series.length === 0) return null
+  return { tipo, titulo: String(g.titulo ?? '').slice(0, 120), etiquetas, series, unidad: String(g.unidad ?? '').slice(0, 6) }
+}
+
+export function validarTablero(crudo: unknown): Extract<VisualDelAsistente, { clase: 'tablero' }> | null {
+  const t = crudo as { titulo?: unknown; tarjetas?: unknown; graficos?: unknown } | null
+  if (!t || typeof t !== 'object') return null
+  const tarjetas = (Array.isArray(t.tarjetas) ? t.tarjetas : []).slice(0, 8).map((c: Partial<TarjetaDelTablero>) => ({
+    titulo: String(c?.titulo ?? '').slice(0, 50),
+    valor: String(c?.valor ?? '').slice(0, 30),
+    detalle: String(c?.detalle ?? '').slice(0, 80),
+  }))
+  const graficos = (Array.isArray(t.graficos) ? t.graficos : []).slice(0, 4).map(validarGrafico).filter((g): g is GraficoDelAsistente => g !== null)
+  if (tarjetas.length === 0 && graficos.length === 0) return null
+  return { clase: 'tablero', titulo: String(t.titulo ?? '').slice(0, 120), tarjetas, graficos }
+}
+
+// ---------------------------------------------------------------------------
+// El registro de la IA (Administración → Registro de la IA)
+// ---------------------------------------------------------------------------
+
+/** Un renglón del registro: una pregunta con su respuesta, o una acción propuesta y lo que se decidió. */
+export interface EntradaDelRegistroDeIa {
+  /** UUID que elige la computadora: reenviar la cola no duplica. */
+  id: string
+  tipo: 'pregunta' | 'accion'
+  conversacionId: string
+  usuarioClave: string
+  usuarioNombre: string
+  rol: Rol
+  sucursal: string
+  creadoEn: string
+  /** Pregunta: lo que escribió la persona. Acción: el título de la acción. */
+  texto: string
+  /** Pregunta: lo que contestó la IA. Acción: cómo terminó («Hecha», «Cancelada», «Falló: …»). */
+  respuesta: string
+  /** Lo que consultó (preguntas) o el detalle de la acción. */
+  detalle: string[]
+}
+
+export interface FiltrosDelRegistroDeIa {
+  usuario: string
+  texto: string
+  desde: string | null
+  hasta: string | null
+  tipo: '' | 'pregunta' | 'accion'
+  pagina: number
+}
+
+export interface RegistroDeIa {
+  total: number
+  pagina: number
+  porPagina: number
+  renglones: EntradaDelRegistroDeIa[]
+  /** Quiénes hablaron con la IA, para el desplegable de personas. */
+  personas: Array<{ clave: string; nombre: string }>
 }
 
 export const LARGO_MAXIMO_DE_LA_PREGUNTA = 2000

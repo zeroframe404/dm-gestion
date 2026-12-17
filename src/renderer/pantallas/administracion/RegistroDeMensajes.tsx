@@ -11,10 +11,10 @@
 // Muestra los mensajes borrados con su texto original y la marca de quién los borró. Es la razón de
 // ser de esto: si borrar borrara de verdad, el registro no serviría para lo único que sirve.
 import { useCallback, useEffect, useState } from 'react'
-import type { LogDeMensajes } from '../../../shared/tipos'
+import type { FormatoDelRegistroImpreso, LogDeMensajes, Usuario } from '../../../shared/tipos'
 import { Icono } from '../../componentes/Icono'
 import { RangoDeFecha } from '../../componentes/RangoDeFecha'
-import { Alerta, Boton, Campo, Cargando, Etiqueta, Tarjeta, cx } from '../../componentes/ui'
+import { Alerta, Boton, Campo, Cargando, Etiqueta, Selector, Tarjeta, cx } from '../../componentes/ui'
 
 function fechaLegible(iso: string): string {
   const fecha = new Date(iso)
@@ -27,6 +27,12 @@ export function RegistroDeMensajes() {
   const [texto, setTexto] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
+  const [horaDesde, setHoraDesde] = useState('')
+  const [horaHasta, setHoraHasta] = useState('')
+  const [personas, setPersonas] = useState<Usuario[]>([])
+  const [imprimiendo, setImprimiendo] = useState<FormatoDelRegistroImpreso | null>(null)
+  const [limpiezas, setLimpiezas] = useState(0)
+  const [aviso, setAviso] = useState<string | null>(null)
   const [pagina, setPagina] = useState(1)
 
   const [log, setLog] = useState<LogDeMensajes | null>(null)
@@ -44,6 +50,8 @@ export function RegistroDeMensajes() {
         // adentro: si «hasta» fuera la medianoche, el último día del rango quedaría afuera.
         desde: desde ? new Date(`${desde}T00:00:00`).toISOString() : null,
         hasta: hasta ? new Date(`${hasta}T23:59:59.999`).toISOString() : null,
+        horaDesde: horaDesde || null,
+        horaHasta: horaHasta || null,
         pagina: quePagina,
       })
       setCargando(false)
@@ -54,8 +62,50 @@ export function RegistroDeMensajes() {
       setLog(respuesta.datos)
       setPagina(respuesta.datos.pagina)
     },
-    [usuario, texto, desde, hasta],
+    [usuario, texto, desde, hasta, horaDesde, horaHasta],
   )
+
+  // Los mismos filtros para buscar y para imprimir: lo que se ve es lo que sale en la hoja.
+  const filtrosActuales = useCallback(
+    () => ({
+      usuario: usuario.trim() || null,
+      texto: texto.trim(),
+      desde: desde ? new Date(`${desde}T00:00:00`).toISOString() : null,
+      hasta: hasta ? new Date(`${hasta}T23:59:59.999`).toISOString() : null,
+      horaDesde: horaDesde || null,
+      horaHasta: horaHasta || null,
+    }),
+    [usuario, texto, desde, hasta, horaDesde, horaHasta],
+  )
+
+  async function imprimir(formato: FormatoDelRegistroImpreso) {
+    setImprimiendo(formato)
+    setError(null)
+    setAviso(null)
+    const respuesta = await window.dm.mensajes.imprimirRegistro({ filtros: filtrosActuales(), formato })
+    setImprimiendo(null)
+    if (!respuesta.ok) {
+      setError(respuesta.error)
+      return
+    }
+    if (!respuesta.datos.impreso) return
+    setAviso(
+      `Se mandaron a imprimir ${respuesta.datos.cantidad} mensaje${respuesta.datos.cantidad === 1 ? '' : 's'}` +
+        (respuesta.datos.truncado ? ' (el máximo por hoja; acotá la búsqueda para sacar el resto).' : '.'),
+    )
+  }
+
+  useEffect(() => {
+    if (limpiezas > 0) void buscar(1)
+    // Sólo cuando se aprieta «Limpiar»: ahí `buscar` ya tiene los filtros vacíos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limpiezas])
+
+  useEffect(() => {
+    void window.dm.usuarios.listar().then((respuesta) => {
+      if (respuesta.ok) setPersonas(respuesta.datos)
+    })
+  }, [])
 
   useEffect(() => {
     void buscar(1)
@@ -68,20 +118,17 @@ export function RegistroDeMensajes() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <Alerta tono="info">
-        Acá está todo lo que se habló por el chat interno, incluidas las conversaciones en las que no
-        estás y los mensajes que alguien borró. Es información del personal de la agencia: úsala para lo
-        que hace falta y nada más.
-      </Alerta>
-
       <Tarjeta titulo="Buscar">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-52">
-            <Campo
+            <Selector
               etiqueta="Persona"
               value={usuario}
               onChange={(evento) => setUsuario(evento.target.value)}
-              placeholder="Usuario de ingreso"
+              opciones={[
+                { valor: '', texto: 'Todas' },
+                ...personas.map((persona) => ({ valor: persona.usuario, texto: `${persona.nombre}${persona.activo ? '' : ' (archivada)'}` })),
+              ]}
               ayuda="De o para esa persona"
             />
           </div>
@@ -97,6 +144,12 @@ export function RegistroDeMensajes() {
               setHasta(nuevoHasta)
             }}
           />
+          <div className="w-32">
+            <Campo etiqueta="Desde las" type="time" value={horaDesde} onChange={(evento) => setHoraDesde(evento.target.value)} />
+          </div>
+          <div className="w-32">
+            <Campo etiqueta="Hasta las" type="time" value={horaHasta} onChange={(evento) => setHoraHasta(evento.target.value)} ayuda="Cualquier día del rango" />
+          </div>
           <Boton variante="primario" icono="lupa" cargando={cargando} onClick={() => void buscar(1)}>
             Buscar
           </Boton>
@@ -107,7 +160,10 @@ export function RegistroDeMensajes() {
               setTexto('')
               setDesde('')
               setHasta('')
-              void buscar(1)
+              setHoraDesde('')
+              setHoraHasta('')
+              // `buscar` todavía ve los filtros viejos en este turno: se busca cuando ya se limpiaron.
+              setLimpiezas((cuenta) => cuenta + 1)
             }}
           >
             Limpiar
@@ -116,20 +172,43 @@ export function RegistroDeMensajes() {
       </Tarjeta>
 
       {error && <Alerta tono="error">{error}</Alerta>}
+      {aviso && <Alerta tono="exito">{aviso}</Alerta>}
 
       <Tarjeta
         alRas
         titulo={log ? `${log.total} mensaje${log.total === 1 ? '' : 's'}` : 'Mensajes'}
         descripcion={log && log.total > log.porPagina ? `Página ${pagina} de ${paginas}` : undefined}
         acciones={
-          log && paginas > 1 ? (
+          log ? (
             <div className="flex items-center gap-2">
+              <Boton
+                tamano="sm"
+                variante="secundario"
+                disabled={log.total === 0 || imprimiendo !== null}
+                cargando={imprimiendo === 'conversaciones'}
+                onClick={() => void imprimir('conversaciones')}
+              >
+                Imprimir mensajes
+              </Boton>
+              <Boton
+                tamano="sm"
+                variante="secundario"
+                disabled={log.total === 0 || imprimiendo !== null}
+                cargando={imprimiendo === 'registro'}
+                onClick={() => void imprimir('registro')}
+              >
+                Imprimir registro
+              </Boton>
+              {paginas > 1 && (
+                <>
               <Boton tamano="sm" variante="secundario" disabled={pagina <= 1 || cargando} onClick={() => void buscar(pagina - 1)}>
                 Anteriores
               </Boton>
               <Boton tamano="sm" variante="secundario" disabled={pagina >= paginas || cargando} onClick={() => void buscar(pagina + 1)}>
                 Siguientes
               </Boton>
+                </>
+              )}
             </div>
           ) : undefined
         }

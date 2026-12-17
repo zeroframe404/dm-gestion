@@ -30,6 +30,68 @@ export const ETIQUETA_DE_TIPO: Record<TipoDeCambio, string> = {
 
 export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
   {
+    version: '18.1.25',
+    fecha: '2026-12-17',
+    cambios: [
+      { tipo: 'agregado', texto: 'Mi tienda → Denuncias: al abrir una denuncia hay un botón «Eliminar denuncia». Pide confirmación y la borra para todas las sucursales, junto con sus fotos y PDF. No se puede deshacer. Requiere que el servidor esté actualizado.' },
+    ],
+  },
+  {
+    version: '18.1.24',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Asistente con IA: nuevo permiso «IA avanzada» (Administración → Permisos, en los roles de administrador). Con él la IA puede proponer agregar, modificar y eliminar datos (tareas, notas, leads, contactos de clientes, siniestros) y armar PDF y Excel descargables. Nada se hace solo: aparece una tarjeta con el detalle y hay que apretar «Confirmar». El superadministrador la tiene siempre; un usuario, nunca.' },
+      { tipo: 'agregado', texto: 'Asistente con IA: ahora cualquier usuario puede pedirle que consulte la API de Galeno (traer una póliza o un listado) y que arme gráficos y tableros interactivos en el chat. Esos gráficos no se pueden descargar.' },
+      { tipo: 'agregado', texto: 'Administración → Registro de la IA (sólo superadministrador): queda todo lo que cada persona le preguntó a la IA, lo que contestó y los cambios que propuso, con lo que se decidió. Se puede filtrar por persona, texto, fechas y tipo.' },
+    ],
+  },
+  {
+    version: '18.1.22',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'modificado', texto: 'Cartera → Listado de pólizas y Cartera → Siniestros: los «Filtros de Búsqueda» ahora aparecen desplegados cada vez que entrás. Si los ocultás con «Ocultar filtros» se esconden, y con «Mostrar filtros» se vuelven a abrir.' },
+      { tipo: 'agregado', texto: 'Clientes: en «Activos con deuda», debajo de «Con deuda», ahora dice desde cuándo debe («Debe hace 3 días», «Debe hace 2 meses»), contado desde el vencimiento de la cuota más vieja que no pagó. Si la cuota todavía no venció, dice cuándo vence. Lo mismo se ve en la ficha del cliente.' },
+      { tipo: 'modificado', texto: 'Cartera: el cartel de deudores ya no sale una sola vez por mes. Mientras queden pólizas con cuotas impagas de meses anteriores, vuelve a aparecer cada 7 días cuando el administrador entra a la planilla, y además llega una notificación de Windows. Antes, tocar «Decidir después» lo dejaba callado hasta el mes siguiente.' },
+    ],
+  },
+  {
+    version: '18.1.21',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Ciberseguridad: arriba hay un resumen con semáforos (control de IP, horarios, cierre por inactividad, último respaldo, sesiones abiertas, usuarios sin ingresar, versiones) y las alertas de las últimas 24 horas: varios ingresos fallidos, ingreso desde una IP nueva, un superadministrador nuevo o demasiadas exportaciones.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Registro y sesiones: el registro de quién ingresó, quién falló y qué se hizo de sensible (crear, archivar o desactivar usuarios, cambiar permisos, restaurar respaldos, exportar y eliminar), con filtros por persona, fecha y tipo; y la lista de sesiones abiertas con un botón para cerrar la de cualquiera.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Reglas de seguridad: se puede elegir que el programa cierre la sesión tras unos minutos sin usarlo, subir el largo mínimo de las contraseñas nuevas y fijar desde cuántas exportaciones por hora salta una alerta. Las contraseñas demasiado comunes (como «12345678») ya no se aceptan.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Revisión de usuarios: lista a los usuarios que hace más de 60 días que no ingresan, con un botón para archivarlos.' },
+    ],
+  },
+  {
+    version: '18.1.20',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Registro de mensajes: los botones «Imprimir mensajes» (las charlas leídas de corrido, por conversación) e «Imprimir registro» (la tabla completa) mandan a la impresora de hojas A4 todo lo que muestra la búsqueda, no sólo la página que se ve.' },
+      { tipo: 'agregado', texto: 'Administración → Registro de mensajes: ahora se puede elegir la persona de una lista y filtrar por horario («Desde las» / «Hasta las»), por ejemplo para ver lo que se escribió fuera del horario de la agencia.' },
+      { tipo: 'eliminado', texto: 'Administración → Registro de mensajes: se sacó el cartel de arriba que explicaba qué contiene el registro.' },
+    ],
+  },
+  {
+    version: '18.1.19',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Usuarios: ahora se pueden archivar usuarios (botón de la bandeja en cada fila). Un usuario archivado sale de la lista, no puede ingresar y conserva todo su historial; se lo restaura desde el botón «Archivados» (vuelve desactivado, hasta que se lo active).' },
+    ],
+  },
+  {
+    version: '18.1.16',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'modificado', texto: 'Cartera → Flotas: el aviso de cómo se arman las flotas pasó a un ícono de ayuda (?) a la izquierda del buscador; al pasar el mouse por encima muestra el mismo mensaje. Así ya no ocupa lugar en la pantalla.' },
+      { tipo: 'modificado', texto: 'Cartera → Planilla del mes: el mes nuevo se abre solo cuando entra un administrador, ya no hace falta apretar «Cerrar mes» (el botón se sacó). Un mes nunca se abre antes de tiempo: recién se arma cuando llega su día.' },
+      { tipo: 'agregado', texto: 'Cartera → Planilla del mes: al abrirse un mes, el administrador ve la lista de quienes dejaron impaga una cuota de meses anteriores (desde noviembre de 2026), un renglón por póliza, con el botón «Dar de baja» en cada uno y, abajo, «Decidir después» para dejarlo para más tarde. Mientras no pagan ni se les da de baja, esas pólizas llevan la etiqueta «DEUDOR» en la planilla. El programa nunca da de baja a nadie por su cuenta.' },
+      { tipo: 'modificado', texto: 'Cartera: mientras un administrador no abra el mes de hoy, los empleados no pueden cargar nada y ven el aviso «Todavía no se abrió el mes». Apenas el administrador ingresa, el mes se abre solo y pueden trabajar sin reiniciar.' },
+      { tipo: 'modificado', texto: 'Cartera → Planilla del mes: después de «Deshacer cierre» el mes se vuelve a abrir solo cuando entra un administrador, ya no hace falta cerrarlo de nuevo a mano.' },
+    ],
+  },
+  {
     version: '18.1.15',
     fecha: '2026-12-16',
     cambios: [

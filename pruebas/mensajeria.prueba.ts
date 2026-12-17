@@ -30,11 +30,13 @@ import {
   hiloDe,
   marcarConversacionLeida,
   reaccionarA,
+  registroCompletoDeMensajes,
   registroDeMensajes,
   zumbar,
 } from '../src/main/servicios/mensajeria'
 import { usarFuenteDePrueba } from '../src/main/servicios/sincronizacion'
 import { FuenteVps } from '../src/main/vps/fuenteVps'
+import { htmlDeLasConversaciones, htmlDelRegistro } from '../src/main/servicios/registroDeMensajesImpreso'
 import type { SesionUsuario } from '../src/shared/tipos'
 
 const TOKEN = 'prueba'
@@ -364,6 +366,45 @@ test('el registro es del superadministrador y de nadie más', async (t) => {
   await assert.rejects(() => registroDeMensajes(ANA, sinPermiso), /superadministrador/i)
   await assert.rejects(() => registroDeMensajes(BETO, sinPermiso), /superadministrador/i)
   assert.equal((await registroDeMensajes(DANIEL, sinPermiso)).total, 1)
+})
+
+test('el registro se puede cortar por franja horaria y sale en hojas A4', async (t) => {
+  const { servidor, lanus } = await dosComputadoras()
+  t.after(async () => {
+    cerrarTodo()
+    await servidor.cerrar()
+  })
+
+  en(lanus)
+  const conversacion = await abrirConversacionCon(ANA, 'beto')
+  encolarMensaje(ANA, { conversacionId: conversacion.id, cuerpo: 'Un <b>mensaje</b> de ahora' })
+  await unaVueltaDelCartero(ANA)
+
+  const base = { usuario: null, desde: null, hasta: null, texto: '', pagina: 1 }
+  const hora = new Date().getHours()
+  const horaEn = (h: number) => `${String(h % 24).padStart(2, '0')}:00`
+  // Una franja de una hora que empieza dos horas después de ahora: el mensaje queda afuera.
+  const lejos = { ...base, horaDesde: horaEn(hora + 2), horaHasta: horaEn(hora + 3) }
+  assert.equal((await registroDeMensajes(DANIEL, lejos)).total, 0)
+  // Todo el día lo incluye, y hora sola («desde») también.
+  assert.equal((await registroDeMensajes(DANIEL, { ...base, horaDesde: '00:00', horaHasta: '23:59' })).total, 1)
+  assert.equal((await registroDeMensajes(DANIEL, { ...base, horaDesde: '00:00' })).total, 1)
+
+  const completo = await registroCompletoDeMensajes(DANIEL, base)
+  assert.equal(completo.renglones.length, 1)
+  assert.equal(completo.truncado, false)
+  await assert.rejects(() => registroCompletoDeMensajes(ANA, base), /superadministrador/i)
+
+  const tabla = htmlDelRegistro(completo.renglones, ['Persona: ana'])
+  assert.match(tabla, /size: A4 landscape/)
+  assert.match(tabla, /Persona: ana/)
+  assert.ok(!tabla.includes('<b>mensaje</b>'), 'el texto de un mensaje se escapa: no puede meter HTML en la hoja')
+  assert.match(tabla, /&lt;b&gt;mensaje&lt;\/b&gt;/)
+
+  const charla = htmlDeLasConversaciones(completo.renglones, [])
+  assert.match(charla, /size: A4;/)
+  assert.match(charla, /Sin filtros/)
+  assert.match(htmlDelRegistro([], []), /No hay nada para imprimir/)
 })
 
 test('la conversación entre dos personas es una sola, aunque los dos la abran a la vez', async (t) => {

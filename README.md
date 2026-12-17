@@ -204,7 +204,7 @@ Cómo funciona, en corto:
   `server/src/modules/dmg/espejo.*` del repo web). El programa NUNCA escribe ni lee la hoja: la
   agencia puede seguir mirándola desde Google como copia de lectura, y lo que alguien escriba a
   mano ahí se pisa en la próxima pasada del espejo.
-- **La planilla del mes nuevo se crea sola** (12.0.2): «Cerrar mes» (y la primera baja del mes)
+- **La planilla del mes nuevo se crea sola** (12.0.2): la apertura automática del mes (y la primera baja del mes)
   dejan filas para una pestaña que todavía no existe, y el motor la crea al final de la base
   copiando los encabezados de la pestaña más nueva del mismo tipo (`asegurarPestanasDelMes` en
   `src/main/sincronizacion/pestanasApp.ts`). Hasta la v11 esto era «duplicar la pestaña en
@@ -487,7 +487,7 @@ calculado solo y las acciones de un clic.
     hechas en la app, que devuelve la fila al mes del que salió.
 - **Meses anteriores**: se ven completos, y de sólo lectura para un EMPLEADO; un ADMIN o SUPER_ADMIN los
   sigue viendo de lectura y escritura, para poder corregir algo (un pago mal cargado, una baja que se
-  escapó) sin depender de que el mes siga abierto. **Cerrar mes** (ADMIN/SUPER_ADMIN) crea el mes
+  escapó) sin depender de que el mes siga abierto. La **apertura del mes** (automática, cuando entra un ADMIN/SUPER_ADMIN; ya no hay botón y los empleados esperan) crea el mes
   siguiente copiando las pólizas activas, igual que duplicar la hoja: conserva cuota, vencimiento, forma
   de pago y observaciones, y vacía el pago y el aviso.
 
@@ -535,16 +535,16 @@ póliza se queda fuera de la planilla, porque no se queda: le sigue quedando el 
 De dónde salían: hasta la 12.5 cada computadora borraba y escribía en la base **por número de
 renglón**, con una foto que podía tener un minuto; si otra PC borraba un renglón más arriba en ese
 minuto, la primera pisaba al vecino. Desde la 12.6 todo se escribe **por `_ID`** (el servidor
-comprueba que el renglón siga siendo ése y, si se corrió, lo busca), «Cerrar mes» crea la pestaña del
+comprueba que el renglón siga siendo ése y, si se corrió, lo busca), la apertura del mes crea la pestaña del
 mes que viene contra la base y no contra la memoria local (la segunda PC recibe «otra computadora
 acaba de cerrar el mes»), y las métricas cuentan pólizas distintas, no renglones. Con eso agosto ya no
 puede tener más bajas que altas por un renglón duplicado, y los números dejan de variar según la PC.
 
 **Deshacer cierre** (super administrador; `deshacerCierreConLaBase`, sincronizacion.ts): vuelve atrás el
-último «Cerrar mes» si en el mes nuevo no hay trabajo encima (pagos, avisos, bajas, cambios o filas
+última apertura de mes si en el mes nuevo no hay trabajo encima (pagos, avisos, bajas, cambios o filas
 agregadas: lo mira `estadoDelCierre`, deshacerCierre.ts) y se hace desde la PC donde se cerró (el
 historial local dice cuándo). La base no sabe borrar pestañas: se borran las filas y la pestaña queda
-vacía, y «Cerrar mes» la reutiliza. Como la bajada toma una pestaña que vuelve vacía por un respaldo
+vacía, y la apertura del mes la reutiliza. Como la bajada toma una pestaña que vuelve vacía por un respaldo
 restaurado y no la da por borrada, antes de borrar se publica el ajuste compartido `cierres_deshechos`
 (`sincronizacion/cierresDeshechos.ts`); el motor lo trae antes de cada bajada y recién ahí las otras PC
 sacan el mes. Los adelantos que el cierre había acreditado vuelven a quedar esperando.
@@ -593,8 +593,8 @@ npm run humo -- <carpeta-de-datos> [usuario] [clave]
 
 Abre la aplicación contra esa carpeta de datos (en desarrollo, la variable `DM_GESTION_CARPETA_DATOS`
 permite usar una distinta de `%APPDATA%/dm-gestion`), entra, va a Cartera y comprueba que la planilla
-abra, que la tabla esté virtualizada, que se desplace fluida y que «Cerrar mes» aparezca sólo para
-administradores.
+abra, que la tabla esté virtualizada, que se desplace fluida y que el mes nuevo se abra solo al entrar un
+administrador.
 
 ## Sincronización con Google (Fase 4)
 
@@ -698,7 +698,7 @@ reinicia, por ejemplo) espera 10 s, 20 s, 40 s… antes de volver a intentar, y 
 el motor deja armado un `setTimeout` puntual hasta ese vencimiento. No es un reloj de fondo —muere ni
 bien se usa— pero hace falta: sin él, el pago que falló se quedaría en la cola hasta que alguien
 volviera a escribir algo, con la persona convencida de que lo guardó. Y mientras quede cola sin subir
-la vuelta se repite, porque una tanda sube como mucho 200 entradas y «Cerrar mes» encola unas 2.400 de
+la vuelta se repite, porque una tanda sube como mucho 200 entradas y la apertura del mes encola unas 2.400 de
 un saque.
 
 **«Ver sí, tocar no».** Sin canal no se escribe. `canal().exigirConexion()` es el único portero, lo
@@ -1209,7 +1209,7 @@ la Planilla del mes, en la ficha del cliente y en la Caja del día; ver `Opcione
   estaba paga). El adelanto es otro pago en `pagos`, con `_ID` fijo `PAGO:ADELANTO:<fila>` (adelantar
   dos veces corrige, no duplica), con el **período del mes que viene** (se rinde en el mes que paga y
   en la hoja viaja con MES y año: «SEPTIEMBRE 2026») y con `adelanto_modo`:
-  - `ACREDITAR`: cuando **Cerrar mes** arme el mes siguiente, esa fila nace paga, con la fecha del cobro
+  - `ACREDITAR`: cuando se abra el mes siguiente, esa fila nace paga, con la fecha del cobro
     en CUANDO PAGO, y el pago queda apuntándola (`cuota_fila_id`).
   - `PENDIENTE`: la fila nace sin pagar y en violeta («Adelanto sin imputar»), con el contador
     «Adelantos sin imputar» y un botón de calendario que la imputa a mano (`imputarAdelanto`). Hasta
@@ -2057,6 +2057,14 @@ npm run publicar:parche                           # publica 1.0.1
 # desde la app instalada, Acerca de → Buscar actualizaciones (para no esperar las 4 horas)
 # aparece la barra de aviso; Reiniciar ahora deja la app en 1.0.1
 ```
+
+## Actions en el VPS
+
+Las pruebas, `Promover beta a master` y `Sincronizar beta con master` corren en el runner del VPS cuando existe la variable de repositorio `RUNNER_LINUX` (Settings → Secrets and variables → Actions → Variables); sin ella corren en GitHub. Los PR de forks siempre van a GitHub.
+
+Instalar el runner (a mano, en el VPS): usuario `runner` sin sudo, Node 22, `git`, y el runner de GitHub (Settings → Actions → Runners → New self-hosted runner) como servicio, con la etiqueta que pongas en `RUNNER_LINUX` (por ejemplo `dm-vps`). Si el VPS se cae, borrar la variable: todo vuelve a GitHub.
+
+`Publicar`, `Publicar beta` y `Publicar demo` siguen en `windows-latest`. Para probar si se pueden armar con Wine desde Linux: instalar `wine` en el VPS y lanzar `Probar instalador de Windows en el VPS`. La firma con Azure no corre en Linux (usa PowerShell de Windows); un `.pfx` sí.
 
 ## Versión beta (DM Gestión (Beta))
 

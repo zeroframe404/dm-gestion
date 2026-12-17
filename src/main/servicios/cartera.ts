@@ -1,7 +1,7 @@
 // Cartera: la planilla del mes, sus acciones (avisar, registrar pago, dar de baja) y el cierre de mes.
 // Todo lo que se cambia acá queda anotado en el historial.
 import { ramasParaElegir } from '../../shared/ramas'
-import { esDebitoAutomatico, fechaDeVencimiento, hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
+import { cuotasDeDeudor, esDebitoAutomatico, fechaDeVencimiento, hoyLocal, nombreDePeriodo, periodoAnteriorA, periodoDeHoy, periodoSiguiente } from '../../shared/semaforo'
 import {
   ALCANCES_DEL_PAGO,
   ESTADOS_DE_COBRO,
@@ -20,6 +20,8 @@ import {
   type EstadoDeCobro,
   type FilaBaja,
   type CuotaAdeudada,
+  type DeudorDelMes,
+  type ListaDeDeudoresDelMes,
   type FilaCartera,
   type ModoDeAdelanto,
   type MotivoDeBaja,
@@ -284,6 +286,44 @@ export function periodosDisponibles(): PeriodoCartera[] {
   return filas.map((f) => ({ periodo: f.periodo, filas: f.filas, esElActual: f.periodo === masNuevo }))
 }
 
+/**
+ * Las pólizas del mes (por defecto el abierto) que dejaron impagos meses anteriores, para marcarlas y
+ * poder darlas de baja. «Impago» es la regla de la Mora (`deudasAnteriores`), recortada a los meses desde
+ * `PRIMER_MES_DE_DEUDORES` (`desde` sólo lo cambian las pruebas). Una fila por póliza, ordenada por nombre.
+ */
+export function deudoresDelMes(periodo: string | null, opciones: { hoy?: string; desde?: string } = {}): ListaDeDeudoresDelMes {
+  const elegido = periodo ?? periodosDisponibles()[0]?.periodo ?? periodoDeHoy()
+  const deudas = deudasAnteriores(elegido, null, opciones.hoy ?? hoyLocal())
+  if (deudas.size === 0) return { periodo: elegido, deudores: [] }
+  const dias = diasCoberturaPorCompania()
+  const crudas = db()
+    .prepare(`${SELECT_PLANILLA} WHERE c.periodo = ? AND c.dada_de_baja = 0`)
+    .all(elegido) as FilaCruda[]
+  const deudores: DeudorDelMes[] = []
+  for (const cruda of crudas) {
+    const fila = aFila(cruda, dias)
+    if (fila.polizaId === null) continue
+    const cuotas = cuotasDeDeudor(deudas.get(fila.polizaId) ?? [], opciones.desde)
+    if (cuotas.length === 0) continue
+    cuotas.sort((a, b) => a.periodo.localeCompare(b.periodo))
+    const total = cuotas.some((c) => c.cuotaMonto === null) ? null : cuotas.reduce((suma, c) => suma + (c.cuotaMonto ?? 0), 0)
+    deudores.push({
+      filaId: fila.filaId,
+      polizaId: fila.polizaId,
+      nombre: fila.nombre,
+      documento: fila.documento,
+      compania: fila.compania,
+      numeroPoliza: fila.numeroPoliza,
+      patente: fila.patente,
+      sucursal: fila.sucursal,
+      cuotas,
+      total,
+    })
+  }
+  deudores.sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+  return { periodo: elegido, deudores }
+}
+
 function valoresDistintos(consulta: string): string[] {
   const filas = db().prepare(consulta).all() as Array<{ valor: string | null }>
   const vistos = new Map<string, string>()
@@ -340,6 +380,7 @@ export function planillaDelMes(periodoPedido?: string | null, actor?: SesionUsua
   return {
     periodo,
     soloLectura: esMesCerrado && (actor?.rol ?? 'EMPLEADO') === 'EMPLEADO',
+    esperandoApertura: actor?.rol === 'EMPLEADO' && mesPendienteDeApertura(),
     filas: crudas.map((c) => conDeudaAnterior(aFila(c, dias), deudas)),
     catalogos: catalogos(),
     diasCoberturaPorCompania: dias,
@@ -439,6 +480,20 @@ function devolverFila(filaId: string): FilaCartera {
 }
 
 /**
+ * El mes de hoy todavía no se abrió: el más nuevo que hay es anterior a `periodoDeHoy()`. Mientras
+ * sea así, un EMPLEADO no trabaja en Cartera: espera a que un administrador lo abra al ingresar.
+ */
+export function mesPendienteDeApertura(): boolean {
+  const masNuevo = periodosDisponibles()[0]?.periodo
+  return masNuevo !== undefined && masNuevo < periodoDeHoy()
+}
+
+/** Para un EMPLEADO: si el mes de hoy no se abrió, no puede cargar nada (ni cobrar). */
+export function exigirQueElMesEsteAbierto(): void {
+  if (mesPendienteDeApertura()) throw new ErrorDeNegocio('El mes todavía no se abrió: esperá a que un administrador lo abra.')
+}
+
+/**
  * Los meses cerrados son de sólo lectura para un EMPLEADO: sólo se puede tocar el mes abierto. Un
  * ADMIN o SUPER_ADMIN sigue pudiendo corregir un mes ya cerrado (un pago mal cargado, una baja que
  * se escapó), que es exactamente lo que la agencia pidió: cerrar el mes no debe dejar a nadie con
@@ -446,6 +501,7 @@ function devolverFila(filaId: string): FilaCartera {
  */
 function exigirMesAbierto(periodo: string, actor: SesionUsuario): void {
   if (actor.rol !== 'EMPLEADO') return
+  exigirQueElMesEsteAbierto()
   const periodos = periodosDisponibles()
   if (periodos.length > 0 && periodos[0]!.periodo !== periodo) {
     throw new ErrorDeNegocio(`«${periodo}» es un mes anterior y se ve sólo para consultar. Pedile a un administrador que lo modifique.`)
@@ -918,6 +974,8 @@ export function prepararAvisoDeCuota(
 ): AvisoPreparado & { marcada: boolean } {
   const cruda = buscarFila(texto(filaId, 'La fila', 1, 64))
   if (exigirAbierto) exigirMesAbierto(cruda.periodo, actor)
+  // La mora avisa cuotas de meses cerrados (sin exigir el mes abierto), pero un EMPLEADO igual espera.
+  if (!exigirAbierto && actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const fila = aFila(cruda, diasCoberturaPorCompania())
 
   const telefono = telefonoParaWhatsapp(fila.telefono)
@@ -1037,7 +1095,8 @@ export function registrarPago(filaId: string, datos: DatosDePago, actor: SesionU
   // A propósito NO se llama `exigirMesAbierto` acá: cobrar una cuota vencida de un mes ya cerrado es
   // el pan de cada día en el mostrador (el cliente que debe dos o tres meses y viene a pagarlos todos
   // juntos), y no tiene nada que ver con editar la planilla vieja. Esa edición sigue restringida para
-  // un EMPLEADO; registrar un cobro, no.
+  // un EMPLEADO; registrar un cobro, no. Eso sí: mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const fecha = limpiar(datos.fecha) || hoyLocal()
   const fechaIso = interpretarFecha(fecha, Number(fila.periodo.slice(0, 4))).iso
   if (!fechaIso) throw new ErrorDeNegocio(`«${fecha}» no es una fecha válida. Usá el formato día/mes/año.`)
@@ -1283,6 +1342,8 @@ export function darDeBaja(filaId: string, datos: DatosDeBaja, actor: SesionUsuar
   const fila = buscarFila(texto(filaId, 'La fila', 1, 64))
   // A propósito NO se llama `exigirMesAbierto`: igual que cobrar, dar de baja al deudor que pasó de mes
   // (la póliza ya vencida en una planilla anterior) tiene que poder hacerlo cualquier usuario con Cartera.
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera igual que para cobrar.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const motivo = datos.motivo
   if (!MOTIVOS_DE_BAJA.includes(motivo as MotivoDeBaja)) throw new ErrorDeNegocio('Elegí un motivo de baja de la lista.')
   const nota = limpiar(datos.nota)
@@ -1372,6 +1433,8 @@ export function darDeBaja(filaId: string, datos: DatosDeBaja, actor: SesionUsuar
 
 /** Cambia el motivo y la nota de una baja ya hecha (ej.: se anotó «vendió» y en realidad fue falta de pago). */
 export function editarBaja(bajaId: number, datos: DatosDeBaja, actor: SesionUsuario): null {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare('SELECT id, fila_id, periodo, motivo, nota, observaciones, cuota_fila_id FROM bajas WHERE id = ?').get(bajaId) as
     | { id: number; fila_id: string; periodo: string | null; motivo: string | null; nota: string | null; observaciones: string | null; cuota_fila_id: string | null }
     | undefined
@@ -1402,6 +1465,8 @@ export function editarBaja(bajaId: number, datos: DatosDeBaja, actor: SesionUsua
 }
 
 export function deshacerBaja(bajaId: number, actor: SesionUsuario): FilaBaja[] {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare('SELECT * FROM bajas WHERE id = ?').get(bajaId) as
     | { id: number; fila_id: string; pestana: string; cuota_fila_id: string | null; hecha_en_la_app: number; periodo: string | null; poliza_id: number | null; motivo: string | null }
     | undefined
@@ -1455,6 +1520,8 @@ export function deshacerBaja(bajaId: number, actor: SesionUsuario): FilaBaja[] {
  * historial como cualquier otra edición.
  */
 export function reactivarBaja(bajaId: number, actor: SesionUsuario, cambios?: CambiosDeReactivacion): ResultadoDeReactivacion {
+  // Mientras el mes de hoy no se abrió, un EMPLEADO espera.
+  if (actor.rol === 'EMPLEADO') exigirQueElMesEsteAbierto()
   const baja = db().prepare(`${SELECT_BAJAS} WHERE b.id = ?`).get(bajaId) as BajaCruda | undefined
   if (!baja) throw new ErrorDeNegocio('No se encontró esa baja.')
   if (baja.poliza_id === null) {
