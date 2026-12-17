@@ -14,7 +14,18 @@ import { carpetaDatos, rutaBaseDeDatos, rutaConfig } from './rutas'
 import { cambiarClave, ingresar, salir } from './servicios/auth'
 import { estadoDelAsistente, olvidarConversaciones, preguntarAlAsistente } from './servicios/asistente'
 import { pareceClaveDeAnthropic } from '../shared/asistente'
-import { comprobarAcceso, conectarEmisor, estadoDeAcceso, estadoDeUsuarios, subirLocales } from './servicios/baseDeUsuarios'
+import { cerrarSesionPorInactividad, comprobarAcceso, conectarEmisor, estadoDeAcceso, estadoDeUsuarios, subirLocales } from './servicios/baseDeUsuarios'
+import {
+  alertasDeSeguridad,
+  anotarAccion,
+  cerrarSesionAjena,
+  configDeSeguridad,
+  eventosDeSeguridad,
+  guardarConfigDeSeguridad,
+  panelDeSeguridad,
+  sesionesAbiertas,
+  usuariosSinIngresar,
+} from './servicios/seguridad'
 import {
   bajasDelMes,
   deudoresDelMes,
@@ -636,6 +647,7 @@ export function registrarIpc(): void {
     canal().exigirConexion()
     const { datos: limpios, rolId } = prepararDatosDeUsuario(datos)
     const creado = await crearUsuario(limpios, actor)
+    anotarAccion('usuario-creado', creado.usuario, `rol ${creado.rol}`)
     // El rol armado por la agencia se guarda aparte del usuario (ver shared/permisos.ts).
     if (rolId) await asignarRolDeUsuario(actor, creado.usuario, rolId)
     return exito(conRolPersonalizado([creado])[0]!)
@@ -646,23 +658,30 @@ export function registrarIpc(): void {
     const { datos: limpios, rolId } = prepararDatosDeUsuario(datos)
     const anterior = listarUsuarios().find((u) => u.id === id)?.usuario
     const editado = await editarUsuario(id, limpios, actor)
+    anotarAccion('usuario-editado', editado.usuario, `rol ${editado.rol}`)
     await asignarRolDeUsuario(actor, editado.usuario, rolId, anterior)
     return exito(conRolPersonalizado([editado])[0]!)
   })
   manejar('usuarios:cambiarActivo', async (id, activo) => {
     const actor = exigirRol('SUPER_ADMIN')
     canal().exigirConexion()
-    return exito(await cambiarActivo(id, activo, actor))
+    const cambiado = await cambiarActivo(id, activo, actor)
+    anotarAccion(cambiado.activo ? 'usuario-activado' : 'usuario-desactivado', cambiado.usuario)
+    return exito(cambiado)
   })
   manejar('usuarios:archivar', async (id, archivar) => {
     const actor = exigirRol('SUPER_ADMIN')
     canal().exigirConexion()
-    return exito(await archivarUsuario(id, archivar, actor))
+    const cambiado = await archivarUsuario(id, archivar, actor)
+    anotarAccion(cambiado.archivado ? 'usuario-archivado' : 'usuario-restaurado', cambiado.usuario)
+    return exito(cambiado)
   })
   manejar('usuarios:resetearClave', async (id, claveTemporal) => {
     const actor = exigirRol('SUPER_ADMIN')
     canal().exigirConexion()
-    return exito(await resetearClave(id, claveTemporal, actor))
+    const reseteado = await resetearClave(id, claveTemporal, actor)
+    anotarAccion('clave-reseteada', reseteado.usuario)
+    return exito(reseteado)
   })
   manejar('usuarios:estado', async (comprobar) => {
     exigirRol('SUPER_ADMIN')
@@ -681,7 +700,9 @@ export function registrarIpc(): void {
   manejar('permisos:guardar', async (permisos) => {
     const actor = exigirRol('SUPER_ADMIN')
     canal().exigirConexion()
-    return exito(await guardarPermisos(permisos, actor))
+    const guardados = await guardarPermisos(permisos, actor)
+    anotarAccion('permisos-modificados')
+    return exito(guardados)
   })
   manejar('autorizaciones:estado', async (actualizar) => exito(await estadoDeAutorizaciones(exigirSesion(), actualizar === true)))
   // Pedir, resolver y marcar como visto escriben en usuarios.json: sin canal en vivo no se escribe (14.0).
@@ -707,7 +728,11 @@ export function registrarIpc(): void {
   // Se pide lo mismo para MIRAR lo que se llevaría el borrado: el detalle de un cliente entero
   // (cuántos pagos, cuántos siniestros) no tiene por qué salir de acá para quien no puede borrarlo.
   manejar('eliminacion:vistaPrevia', (tipo, id) => exito(vistaPreviaDeEliminacion(tipo, id, exigirBorrado(tipo))))
-  manejar('eliminacion:borrar', (tipo, id) => exito(eliminarRegistro(tipo, id, exigirBorrado(tipo))))
+  manejar('eliminacion:borrar', (tipo, id) => {
+    const resultado = eliminarRegistro(tipo, id, exigirBorrado(tipo))
+    anotarAccion('eliminacion', `${String(tipo)} ${String(id)}`)
+    return exito(resultado)
+  })
 
   // Cartera → Duplicados (12.6). Cualquier rol que edite la cartera (o Clientes, para las fichas)
   // puede juntar o sacar lo repetido: la agencia pidió no depender del superadministrador para sacar
@@ -993,6 +1018,7 @@ export function registrarIpc(): void {
   })
   manejar('cobranzas:exportarCaja', async (fecha, sucursales) => {
     const archivo = planillaDeLaCaja(fecha, sucursales, exigirVista('cobranzas'))
+    anotarAccion('exportacion', 'caja')
     return exito(await guardarBinarioComo({ ...archivo, descripcion: 'Planilla de caja' }, ventanaActual()))
   })
   // La caja chica la carga quien pueda editar Cobranzas, y sólo la de su mostrador si es empleado
@@ -1234,7 +1260,9 @@ export function registrarIpc(): void {
   manejar('respaldos:restaurar', async (id) => {
     const actor = exigirRol('SUPER_ADMIN')
     exigirEdicion('administracion')
-    return exito(await restaurarRespaldoDelVps(id, actor))
+    const restaurado = await restaurarRespaldoDelVps(id, actor)
+    anotarAccion('respaldo-restaurado', String(id))
+    return exito(restaurado)
   })
 
   // Clientes: los trabaja todo el equipo que tenga el módulo. Nada de acá borra en forma definitiva,
@@ -1306,6 +1334,7 @@ export function registrarIpc(): void {
   // manda la ruta, porque un diálogo del sistema no se puede manejar desde afuera.
   manejar('clientes:exportarDeudores', async (filtros, formato, ruta) => {
     exigirVista('clientes', 'cobranzas')
+    anotarAccion('exportacion', 'deudores')
     const archivo = archivoDeDeudores(filtros, formato)
     const destino = typeof ruta === 'string' && ruta.trim() ? ruta.trim() : null
     if (destino) return exito(guardarEn(destino, archivo.contenido))
@@ -1939,6 +1968,7 @@ export function registrarIpc(): void {
     const areas = areasDelReporte(pedido?.reporteId ?? '')
     if (areas.length === 0) throw new ErrorDeNegocio('Ese listado no se puede bajar como planilla.')
     exigirVista(...areas)
+    anotarAccion('exportacion', pedido?.reporteId ?? 'planilla')
     const archivo = xlsxDelReporte(pedido)
     return exito(await guardarBinarioComo({ ...archivo, descripcion: 'Planilla de Excel' }, ventanaActual()))
   })
@@ -1993,6 +2023,7 @@ export function registrarIpc(): void {
   // pantalla ya calculó. Alcanza con poder ver alguno de los listados (los de Cartera o los de Cobranzas).
   manejar('listados:exportarExcel', async (pedido) => {
     exigirVista('clientes', 'polizas', 'siniestros', 'renovaciones', 'cobranzas')
+    anotarAccion('exportacion', 'listado')
     const archivo = xlsxGenerico(pedido)
     return exito(await guardarBinarioComo({ ...archivo, descripcion: 'Planilla de Excel' }, ventanaActual()))
   })
@@ -2004,6 +2035,7 @@ export function registrarIpc(): void {
   // porque un diálogo del sistema no se puede manejar desde afuera. Es lo mismo que hace adjuntar.
   manejar('reportes:exportar', async (pedido, formato, ruta) => {
     exigirVista('reportes')
+    anotarAccion('exportacion', 'reporte', String(formato))
     const archivo =
       formato === 'pdf'
         ? await (async () => {
@@ -2553,6 +2585,26 @@ export function registrarIpc(): void {
   manejar('ips:cambiarControl', async (activa) => exito(await cambiarControlDeIp(exigirSesion(), activa)))
   manejar('ips:autorizar', async (ip, nombre) => exito(await autorizarIp(exigirSesion(), ip, nombre)))
   manejar('ips:desautorizar', async (id) => exito(await desautorizarIp(exigirSesion(), id)))
+
+  // Ciberseguridad: registro, configuración, alertas y sesiones (servicios/seguridad.ts). Leer y cambiar es del
+  // superadministrador; la configuración la lee cualquier sesión (la usa para el cierre por inactividad).
+  manejar('seguridad:config', async () => {
+    exigirSesion()
+    return exito(await configDeSeguridad())
+  })
+  manejar('seguridad:guardarConfig', async (datos) => exito(await guardarConfigDeSeguridad(exigirSesion(), datos)))
+  manejar('seguridad:panel', async () => exito(await panelDeSeguridad(exigirSesion())))
+  manejar('seguridad:eventos', async (filtros) => exito(await eventosDeSeguridad(exigirSesion(), filtros)))
+  manejar('seguridad:alertas', async () => exito(await alertasDeSeguridad(exigirSesion())))
+  manejar('seguridad:sesiones', async () => exito(await sesionesAbiertas(exigirSesion())))
+  manejar('seguridad:cerrarSesion', async (id) => exito(await cerrarSesionAjena(exigirSesion(), id)))
+  manejar('seguridad:sinIngresar', async () => exito(await usuariosSinIngresar(exigirSesion())))
+  manejar('seguridad:cerrarPorInactividad', async () => {
+    exigirSesion()
+    anotarAccion('cierre-por-inactividad')
+    cerrarSesionPorInactividad('Se cerró tu sesión por inactividad. Ingresá de nuevo para seguir.')
+    return exito(null)
+  })
 
   manejar('miLink:mia', async () => exito(await miLinkPropio(exigirVista('miLink'))))
   manejar('miLink:direccionLibre', async (direccion) => exito(await direccionLibreDeMiLink(exigirVista('miLink'), direccion)))

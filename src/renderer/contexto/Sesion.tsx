@@ -57,6 +57,41 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // Cierre por inactividad (Administración → Ciberseguridad → Reglas de seguridad). Con la sesión abierta se lee cuántos
+  // minutos configuró la agencia; si el mouse y el teclado quedan quietos ese tiempo, el proceso principal cierra la
+  // sesión. Se vuelve a leer cada 5 minutos por si el superadministrador cambió la regla. Hablar por una llamada o
+  // mirar la pantalla sin tocarla cuenta como quieto: la regla es justamente para la PC que quedó sola.
+  const idUsuario = usuario?.id ?? null
+  useEffect(() => {
+    if (idUsuario === null) return
+    let vigente = true
+    let minutos = 0
+    let ultimaActividad = Date.now()
+    const alActuar = () => {
+      ultimaActividad = Date.now()
+    }
+    const eventos = ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'] as const
+    for (const evento of eventos) window.addEventListener(evento, alActuar, { passive: true })
+    const leer = async () => {
+      const resultado = await window.dm.seguridad.config()
+      if (vigente && resultado.ok) minutos = resultado.datos.inactividadMin
+    }
+    void leer()
+    const relecturas = window.setInterval(() => void leer(), 5 * 60_000)
+    const reloj = window.setInterval(() => {
+      if (minutos > 0 && Date.now() - ultimaActividad >= minutos * 60_000) {
+        ultimaActividad = Date.now()
+        void window.dm.seguridad.cerrarPorInactividad()
+      }
+    }, 15_000)
+    return () => {
+      vigente = false
+      for (const evento of eventos) window.removeEventListener(evento, alActuar)
+      window.clearInterval(relecturas)
+      window.clearInterval(reloj)
+    }
+  }, [idUsuario])
+
   const ingresar = useCallback(async (datos: CredencialesIngreso) => {
     const resultado = await window.dm.auth.ingresar(datos)
     setFueraDeHorario(!resultado.ok && resultado.codigo === 'fuera-de-horario')

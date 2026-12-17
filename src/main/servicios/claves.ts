@@ -1,7 +1,9 @@
 // Reglas de contraseñas y hashing bcrypt.
 import { compare, hash, hashSync } from 'bcryptjs'
+import { motivoDeClaveFloja } from '../../shared/seguridad'
 import { LARGO_MINIMO_CLAVE } from '../../shared/tipos'
 import { ErrorDeNegocio } from './errores'
+import { largoMinimoVigente } from './politicaDeClaves'
 
 /** Costo de bcrypt: 10 rondas es un buen equilibrio para una app de escritorio. */
 export const COSTO_BCRYPT = 10
@@ -18,6 +20,11 @@ export function validarClave(clave: unknown, nombreCampo = 'La contraseña'): st
   if (clave.length > LARGO_MAXIMO_CLAVE) {
     throw new ErrorDeNegocio(`${nombreCampo} no puede superar los ${LARGO_MAXIMO_CLAVE} caracteres.`)
   }
+  // Las reglas que configura la agencia: largo mínimo (puede ser más que 8) y claves de las primeras que prueba cualquiera.
+  const minimo = largoMinimoVigente()
+  if (clave.length < minimo) throw new ErrorDeNegocio(`${nombreCampo} tiene que tener al menos ${minimo} caracteres.`)
+  const floja = motivoDeClaveFloja(clave, 0)
+  if (floja) throw new ErrorDeNegocio(floja)
   return clave
 }
 

@@ -38,6 +38,16 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     ],
   },
   {
+    version: '18.1.21',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Ciberseguridad: arriba hay un resumen con semáforos (control de IP, horarios, cierre por inactividad, último respaldo, sesiones abiertas, usuarios sin ingresar, versiones) y las alertas de las últimas 24 horas: varios ingresos fallidos, ingreso desde una IP nueva, un superadministrador nuevo o demasiadas exportaciones.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Registro y sesiones: el registro de quién ingresó, quién falló y qué se hizo de sensible (crear, archivar o desactivar usuarios, cambiar permisos, restaurar respaldos, exportar y eliminar), con filtros por persona, fecha y tipo; y la lista de sesiones abiertas con un botón para cerrar la de cualquiera.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Reglas de seguridad: se puede elegir que el programa cierre la sesión tras unos minutos sin usarlo, subir el largo mínimo de las contraseñas nuevas y fijar desde cuántas exportaciones por hora salta una alerta. Las contraseñas demasiado comunes (como «12345678») ya no se aceptan.' },
+      { tipo: 'agregado', texto: 'Ciberseguridad → Revisión de usuarios: lista a los usuarios que hace más de 60 días que no ingresan, con un botón para archivarlos.' },
+    ],
+  },
+  {
     version: '18.1.20',
     fecha: '2026-12-16',
     cambios: [

@@ -1,16 +1,19 @@
 // Administración → Ciberseguridad: lo que protege el acceso a DM Gestión. Es del superadministrador y de nadie más
 // (la pestaña sólo se arma para SUPER_ADMIN; cada pantalla de adentro vuelve a pedir el rol al proceso principal).
 //
-// Tiene el «Control de horarios» y las «Autorizaciones de IP»; se entra desde una tarjeta para que las próximas
+// Tiene el resumen de seguridad, el «Control de horarios», las «Autorizaciones de IP», el registro y la revisión de usuarios; se entra desde una tarjeta para que las próximas
 // herramientas tengan dónde sumarse sin llenar la barra de pestañas.
 import { useState } from 'react'
 import { Icono, type NombreIcono } from '../../componentes/Icono'
 import { Boton } from '../../componentes/ui'
 import { AutorizacionesDeIp } from './AutorizacionesDeIp'
+import { ResumenDeSeguridad } from './PanelDeSeguridad'
+import { RegistroDeSeguridad } from './RegistroDeSeguridad'
+import { RevisionDeUsuarios } from './RevisionDeUsuarios'
 import { UsoLaboral } from './UsoLaboral'
 
 interface Herramienta {
-  id: 'horarios' | 'ips'
+  id: 'horarios' | 'ips' | 'registro' | 'usuarios'
   nombre: string
   descripcion: string
   icono: NombreIcono
@@ -31,6 +34,18 @@ const HERRAMIENTAS: Herramienta[] = [
       'Elegí qué computadoras pueden usar el programa: con el control activado, el servidor no atiende a ninguna IP que no esté en la lista.',
     icono: 'escudo',
   },
+  {
+    id: 'registro',
+    nombre: 'Registro y sesiones',
+    descripcion: 'Quién ingresó, quién falló y qué se hizo de sensible; y las sesiones abiertas ahora, con botón para cerrarlas.',
+    icono: 'lista',
+  },
+  {
+    id: 'usuarios',
+    nombre: 'Revisión de usuarios',
+    descripcion: 'Los usuarios que hace más de 60 días que no ingresan, para archivar a los que ya no trabajan.',
+    icono: 'usuario',
+  },
 ]
 
 export function Ciberseguridad() {
@@ -44,7 +59,7 @@ export function Ciberseguridad() {
             ← Volver a Ciberseguridad
           </Boton>
         </div>
-        {abierta === 'horarios' ? <UsoLaboral /> : <AutorizacionesDeIp />}
+        {abierta === 'horarios' ? <UsoLaboral /> : abierta === 'ips' ? <AutorizacionesDeIp /> : abierta === 'registro' ? <RegistroDeSeguridad /> : <RevisionDeUsuarios />}
       </div>
     )
   }
@@ -55,6 +70,7 @@ export function Ciberseguridad() {
         <h2 className="font-display text-xl font-bold tracking-tight text-slate-900">Ciberseguridad</h2>
         <p className="mt-1 text-sm text-slate-600">Herramientas para cuidar quién entra al programa y cuándo.</p>
       </div>
+      <ResumenDeSeguridad />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {HERRAMIENTAS.map((herramienta) => (
           <button
