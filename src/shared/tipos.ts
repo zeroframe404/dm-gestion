@@ -37,6 +37,11 @@ export interface Usuario {
   sucursalId: number
   sucursalNombre: string
   activo: boolean
+  /**
+   * Archivado: ya no trabaja en la agencia, así que sale de la lista principal (sigue en «Archivados»,
+   * con todo su historial) y no puede ingresar. Un archivado siempre está también desactivado.
+   */
+  archivado: boolean
   debeCambiarClave: boolean
   creadoEn: string
   actualizadoEn: string

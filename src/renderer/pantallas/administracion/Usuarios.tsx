@@ -24,6 +24,7 @@ type EstadoDialogo =
   | { tipo: 'editar'; usuario: Usuario }
   | { tipo: 'resetear'; usuario: Usuario }
   | { tipo: 'activo'; usuario: Usuario }
+  | { tipo: 'archivar'; usuario: Usuario }
   | null
 
 const TONO_ROL: Record<Rol, 'marca' | 'neutro'> = { SUPER_ADMIN: 'marca', ADMIN: 'neutro', EMPLEADO: 'neutro' }
@@ -39,6 +40,8 @@ export function Usuarios() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [dialogo, setDialogo] = useState<EstadoDialogo>(null)
+  // false: la lista de siempre; true: sólo los archivados (para restaurarlos).
+  const [verArchivados, setVerArchivados] = useState(false)
   const [estado, setEstado] = useState<EstadoDeUsuarios | null>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [versionPropia, setVersionPropia] = useState<string | null>(null)
@@ -123,6 +126,8 @@ export function Usuarios() {
   }
 
   const cerrarDialogo = useCallback(() => setDialogo(null), [])
+  const cantidadArchivados = usuarios.filter((u) => u.archivado).length
+  const usuariosVisibles = usuarios.filter((u) => u.archivado === verArchivados)
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -136,15 +141,22 @@ export function Usuarios() {
               : 'Creá, editá y desactivá usuarios; reseteá contraseñas y asigná rol y sucursal.'
         }
         acciones={
-          <Boton
-            variante="primario"
-            icono="mas"
-            onClick={() => setDialogo({ tipo: 'crear' })}
-            disabled={bloqueado !== null}
-            title={bloqueado ?? undefined}
-          >
-            Nuevo usuario
-          </Boton>
+          <div className="flex items-center gap-2">
+            {(cantidadArchivados > 0 || verArchivados) && (
+              <Boton icono="bandeja" onClick={() => setVerArchivados((v) => !v)}>
+                {verArchivados ? 'Volver a la lista' : `Archivados (${cantidadArchivados})`}
+              </Boton>
+            )}
+            <Boton
+              variante="primario"
+              icono="mas"
+              onClick={() => setDialogo({ tipo: 'crear' })}
+              disabled={bloqueado !== null}
+              title={bloqueado ?? undefined}
+            >
+              Nuevo usuario
+            </Boton>
+          </div>
         }
         alRas
       >
@@ -162,7 +174,8 @@ export function Usuarios() {
         ) : (
           <TablaUsuarios
             rolesPropios={rolesPropios}
-            usuarios={usuarios}
+            usuarios={usuariosVisibles}
+            verArchivados={verArchivados}
             idActual={actual.id}
             bloqueado={bloqueado}
             versionPropia={versionPropia}
@@ -170,6 +183,7 @@ export function Usuarios() {
             alEditar={(usuario) => setDialogo({ tipo: 'editar', usuario })}
             alResetear={(usuario) => setDialogo({ tipo: 'resetear', usuario })}
             alCambiarActivo={(usuario) => setDialogo({ tipo: 'activo', usuario })}
+            alArchivar={(usuario) => setDialogo({ tipo: 'archivar', usuario })}
           />
         )}
       </Tarjeta>
@@ -216,6 +230,23 @@ export function Usuarios() {
               usuario.id === actual.id
                 ? 'Tu contraseña se actualizó.'
                 : `Se reseteó la contraseña de "${usuario.nombre}". Va a tener que cambiarla al ingresar.`,
+            )
+            cerrarDialogo()
+          }}
+        />
+      )}
+
+      {dialogo?.tipo === 'archivar' && (
+        <DialogoArchivar
+          usuario={dialogo.usuario}
+          alCerrar={cerrarDialogo}
+          alGuardado={(usuario) => {
+            reemplazar(usuario)
+            if (!usuarios.some((u) => u.archivado) || (verArchivados && cantidadArchivados === 1 && !usuario.archivado)) setVerArchivados(false)
+            setAviso(
+              usuario.archivado
+                ? `Se archivó a "${usuario.nombre}". Ya no puede ingresar; lo encontrás en «Archivados».`
+                : `Se restauró a "${usuario.nombre}". Vuelve a la lista desactivado: activalo cuando corresponda.`,
             )
             cerrarDialogo()
           }}
@@ -325,6 +356,9 @@ interface PropsTabla {
   alEditar: (usuario: Usuario) => void
   alResetear: (usuario: Usuario) => void
   alCambiarActivo: (usuario: Usuario) => void
+  alArchivar: (usuario: Usuario) => void
+  /** Mostrando la lista de archivados: cambia el texto vacío y la acción disponible. */
+  verArchivados: boolean
 }
 
 /** «13.0.1» contra «9.2.0»: comparación numérica por tramo, no alfabética. */
@@ -349,9 +383,15 @@ function TablaUsuarios({
   alEditar,
   alResetear,
   alCambiarActivo,
+  alArchivar,
+  verArchivados,
 }: PropsTabla) {
   if (usuarios.length === 0) {
-    return <p className="px-6 py-12 text-center text-sm text-slate-500">Todavía no hay usuarios cargados.</p>
+    return (
+      <p className="px-6 py-12 text-center text-sm text-slate-500">
+        {verArchivados ? 'No hay usuarios archivados.' : 'Todavía no hay usuarios cargados.'}
+      </p>
+    )
   }
 
   const encabezado = 'px-4 py-3 text-left text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 whitespace-nowrap'
@@ -393,7 +433,13 @@ function TablaUsuarios({
                 <td className="px-4 py-3 whitespace-nowrap">{usuario.sucursalNombre}</td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col items-start gap-1">
-                    {usuario.activo ? <Etiqueta tono="exito">Activo</Etiqueta> : <Etiqueta tono="peligro">Desactivado</Etiqueta>}
+                    {usuario.archivado ? (
+                      <Etiqueta tono="neutro">Archivado</Etiqueta>
+                    ) : usuario.activo ? (
+                      <Etiqueta tono="exito">Activo</Etiqueta>
+                    ) : (
+                      <Etiqueta tono="peligro">Desactivado</Etiqueta>
+                    )}
                     {usuario.debeCambiarClave && <Etiqueta tono="aviso">Debe cambiar la contraseña</Etiqueta>}
                   </div>
                 </td>
@@ -403,39 +449,64 @@ function TablaUsuarios({
                 <td className="px-4 py-3 pr-6">
                   {/* Acciones sólo con ícono: el texto va en title y aria-label para que la tabla entre en 1280 px. */}
                   <div className="flex justify-end gap-1">
-                    <Boton
-                      variante="fantasma"
-                      tamano="sm"
-                      icono="lapiz"
-                      onClick={() => alEditar(usuario)}
-                      disabled={bloqueado !== null}
-                      title={bloqueado ?? 'Editar'}
-                      aria-label={`Editar a ${usuario.nombre}`}
-                      className="w-8 px-0"
-                    />
-                    <Boton
-                      variante="fantasma"
-                      tamano="sm"
-                      icono="llave"
-                      onClick={() => alResetear(usuario)}
-                      disabled={bloqueado !== null}
-                      title={bloqueado ?? (esActual ? 'Cambiar mi contraseña' : 'Resetear contraseña')}
-                      aria-label={esActual ? 'Cambiar mi contraseña' : `Resetear la contraseña de ${usuario.nombre}`}
-                      className="w-8 px-0"
-                    />
-                    <Boton
-                      variante="fantasma"
-                      tamano="sm"
-                      icono="apagar"
-                      onClick={() => alCambiarActivo(usuario)}
-                      disabled={esActual || bloqueado !== null}
-                      title={bloqueado ?? (esActual ? 'No podés desactivar tu propio usuario.' : usuario.activo ? 'Desactivar' : 'Activar')}
-                      aria-label={usuario.activo ? `Desactivar a ${usuario.nombre}` : `Activar a ${usuario.nombre}`}
-                      className={cx(
-                        'w-8 px-0',
-                        usuario.activo ? 'text-red-700 hover:bg-red-50 hover:text-red-800' : 'text-green-700 hover:bg-green-50 hover:text-green-800',
-                      )}
-                    />
+                    {usuario.archivado ? (
+                      <Boton
+                        variante="fantasma"
+                        tamano="sm"
+                        icono="refrescar"
+                        onClick={() => alArchivar(usuario)}
+                        disabled={bloqueado !== null}
+                        title={bloqueado ?? 'Restaurar'}
+                        aria-label={`Restaurar a ${usuario.nombre}`}
+                        className="w-8 px-0 text-green-700 hover:bg-green-50 hover:text-green-800"
+                      />
+                    ) : (
+                      <>
+                        <Boton
+                          variante="fantasma"
+                          tamano="sm"
+                          icono="lapiz"
+                          onClick={() => alEditar(usuario)}
+                          disabled={bloqueado !== null}
+                          title={bloqueado ?? 'Editar'}
+                          aria-label={`Editar a ${usuario.nombre}`}
+                          className="w-8 px-0"
+                        />
+                        <Boton
+                          variante="fantasma"
+                          tamano="sm"
+                          icono="llave"
+                          onClick={() => alResetear(usuario)}
+                          disabled={bloqueado !== null}
+                          title={bloqueado ?? (esActual ? 'Cambiar mi contraseña' : 'Resetear contraseña')}
+                          aria-label={esActual ? 'Cambiar mi contraseña' : `Resetear la contraseña de ${usuario.nombre}`}
+                          className="w-8 px-0"
+                        />
+                        <Boton
+                          variante="fantasma"
+                          tamano="sm"
+                          icono="apagar"
+                          onClick={() => alCambiarActivo(usuario)}
+                          disabled={esActual || bloqueado !== null}
+                          title={bloqueado ?? (esActual ? 'No podés desactivar tu propio usuario.' : usuario.activo ? 'Desactivar' : 'Activar')}
+                          aria-label={usuario.activo ? `Desactivar a ${usuario.nombre}` : `Activar a ${usuario.nombre}`}
+                          className={cx(
+                            'w-8 px-0',
+                            usuario.activo ? 'text-red-700 hover:bg-red-50 hover:text-red-800' : 'text-green-700 hover:bg-green-50 hover:text-green-800',
+                          )}
+                        />
+                        <Boton
+                          variante="fantasma"
+                          tamano="sm"
+                          icono="bandeja"
+                          onClick={() => alArchivar(usuario)}
+                          disabled={esActual || bloqueado !== null}
+                          title={bloqueado ?? (esActual ? 'No podés archivar tu propio usuario.' : 'Archivar')}
+                          aria-label={`Archivar a ${usuario.nombre}`}
+                          className="w-8 px-0"
+                        />
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -749,6 +820,57 @@ function DialogoCambiarActivo({ usuario, alCerrar, alGuardado }: PropsActivo) {
         {desactivar
           ? 'El usuario no va a poder iniciar sesión hasta que lo vuelvas a activar. Sus datos se conservan.'
           : 'El usuario va a poder volver a iniciar sesión con su contraseña actual.'}
+      </p>
+      {error && (
+        <div className="mt-4">
+          <Alerta tono="error">{error}</Alerta>
+        </div>
+      )}
+    </Dialogo>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Archivar / restaurar
+// ---------------------------------------------------------------------------
+function DialogoArchivar({ usuario, alCerrar, alGuardado }: PropsActivo) {
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const archivar = !usuario.archivado
+
+  async function confirmar() {
+    setGuardando(true)
+    setError(null)
+    const resultado = await window.dm.usuarios.archivar(usuario.id, archivar)
+    if (resultado.ok) {
+      alGuardado(resultado.datos)
+    } else {
+      setError(resultado.error)
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <Dialogo
+      abierto
+      ancho="sm"
+      titulo={archivar ? `¿Archivar a ${usuario.nombre}?` : `¿Restaurar a ${usuario.nombre}?`}
+      alCerrar={alCerrar}
+      pie={
+        <>
+          <Boton onClick={alCerrar} disabled={guardando}>
+            Cancelar
+          </Boton>
+          <Boton variante={archivar ? 'peligro' : 'primario'} onClick={() => void confirmar()} cargando={guardando}>
+            {archivar ? 'Archivar' : 'Restaurar'}
+          </Boton>
+        </>
+      }
+    >
+      <p className="text-sm leading-relaxed text-slate-600">
+        {archivar
+          ? 'El usuario sale de la lista y no puede iniciar sesión. Todo lo que hizo (pagos, tareas, mensajes) se conserva. Lo podés restaurar cuando quieras desde «Archivados».'
+          : 'El usuario vuelve a la lista, pero desactivado: cuando quieras que ingrese de nuevo, activalo.'}
       </p>
       {error && (
         <div className="mt-4">

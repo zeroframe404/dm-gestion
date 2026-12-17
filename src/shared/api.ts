@@ -26,6 +26,7 @@ export interface ApiDm {
     crear: Remota<'usuarios:crear'>
     editar: Remota<'usuarios:editar'>
     cambiarActivo: Remota<'usuarios:cambiarActivo'>
+    archivar: Remota<'usuarios:archivar'>
     resetearClave: Remota<'usuarios:resetearClave'>
     estado: Remota<'usuarios:estado'>
     subirLocales: Remota<'usuarios:subirLocales'>

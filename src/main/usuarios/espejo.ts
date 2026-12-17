@@ -68,21 +68,21 @@ export function reflejarDocumento(db: BaseDeDatos, documento: DocumentoUsuarios,
     // 3. Volcado: una fila por usuario de GitHub, sin contraseña.
     const buscarLocal = db.prepare('SELECT id FROM usuarios WHERE remoto_id = ?')
     const actualizar = db.prepare(
-      `UPDATE usuarios SET nombre = ?, usuario = ?, clave_hash = '', rol = ?, sucursal_id = ?, activo = ?,
+      `UPDATE usuarios SET nombre = ?, usuario = ?, clave_hash = '', rol = ?, sucursal_id = ?, activo = ?, archivado = ?,
                            debe_cambiar_clave = ?, actualizado_en = ?
        WHERE id = ?`,
     )
     const insertar = db.prepare(
-      `INSERT INTO usuarios (nombre, usuario, clave_hash, rol, sucursal_id, activo, debe_cambiar_clave, remoto_id, creado_en, actualizado_en)
-       VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO usuarios (nombre, usuario, clave_hash, rol, sucursal_id, activo, archivado, debe_cambiar_clave, remoto_id, creado_en, actualizado_en)
+       VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     for (const u of documento.usuarios) {
       const sucursalId = idDeSucursal(db, u.sucursal)
       const local = buscarLocal.get(u.id) as { id: number } | undefined
       if (local) {
-        actualizar.run(u.nombre, u.usuario, u.rol, sucursalId, u.activo ? 1 : 0, u.debeCambiarClave ? 1 : 0, u.actualizadoEn || ahora, local.id)
+        actualizar.run(u.nombre, u.usuario, u.rol, sucursalId, u.activo ? 1 : 0, u.archivado ? 1 : 0, u.debeCambiarClave ? 1 : 0, u.actualizadoEn || ahora, local.id)
       } else {
-        insertar.run(u.nombre, u.usuario, u.rol, sucursalId, u.activo ? 1 : 0, u.debeCambiarClave ? 1 : 0, u.id, u.creadoEn || ahora, u.actualizadoEn || ahora)
+        insertar.run(u.nombre, u.usuario, u.rol, sucursalId, u.activo ? 1 : 0, u.archivado ? 1 : 0, u.debeCambiarClave ? 1 : 0, u.id, u.creadoEn || ahora, u.actualizadoEn || ahora)
       }
     }
 
