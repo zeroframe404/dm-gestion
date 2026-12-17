@@ -36,6 +36,7 @@ const api: ApiDm = {
     crear: (datos) => invocar('usuarios:crear', datos),
     editar: (id, datos) => invocar('usuarios:editar', id, datos),
     cambiarActivo: (id, activo) => invocar('usuarios:cambiarActivo', id, activo),
+    archivar: (id, archivar) => invocar('usuarios:archivar', id, archivar),
     resetearClave: (id, claveTemporal) => invocar('usuarios:resetearClave', id, claveTemporal),
     estado: (comprobar) => invocar('usuarios:estado', comprobar),
     subirLocales: () => invocar('usuarios:subirLocales'),

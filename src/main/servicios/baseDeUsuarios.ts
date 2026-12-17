@@ -34,6 +34,7 @@ import { estaVencida, type AlmacenDeCredencial } from '../usuarios/credencial'
 import {
   agregarExistentes,
   agregarUsuario,
+  archivarUsuario as archivarUsuarioEnDocumento,
   buscarPorId,
   buscarPorUsuario,
   cambiarActivo as cambiarActivoEnDocumento,
@@ -1033,6 +1034,23 @@ export async function cambiarActivo(actor: SesionUsuario, idLocal: number, activ
   })
   // Si se desactivó al que tiene la credencial guardada en esta computadora, ya no puede entrar sin internet.
   if (!activo) {
+    const remoto = buscarPorId(documento, remotoId)
+    if (remoto) borrarCredencialDe(remoto.usuario)
+  }
+  return usuarioDelEspejo(remotoId)
+}
+
+export async function archivarUsuario(actor: SesionUsuario, idLocal: number, archivar: boolean): Promise<Usuario> {
+  exigirEnLinea()
+  const remotoId = exigirRemotoDeLocal(idLocal)
+  const documento = await mutarRemoto({
+    accion: `${archivar ? 'archivo' : 'restauración'} del usuario ${remotoId}`,
+    actor,
+    exigir: 'super-admin',
+    aplicar: (doc, actorRemoto, marca) => archivarUsuarioEnDocumento(doc, remotoId, archivar, actorRemoto.id, marca).documento,
+  })
+  // Igual que al desactivar: si tenía la credencial guardada en esta computadora, ya no entra sin internet.
+  if (archivar) {
     const remoto = buscarPorId(documento, remotoId)
     if (remoto) borrarCredencialDe(remoto.usuario)
   }

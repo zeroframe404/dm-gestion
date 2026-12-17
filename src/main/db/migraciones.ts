@@ -2159,6 +2159,11 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX IF NOT EXISTS idx_cotizaciones_hechas_subida ON cotizaciones_hechas (subida);
     `,
   },
+  {
+    version: 43,
+    descripcion: 'Usuarios archivados: salen de la lista principal de Administración y no pueden ingresar',
+    sql: `ALTER TABLE usuarios ADD COLUMN archivado INTEGER NOT NULL DEFAULT 0 CHECK (archivado IN (0, 1));`,
+  },
 ]
 
 export function ejecutarMigraciones(db: Database): void {
