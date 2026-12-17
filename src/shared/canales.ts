@@ -356,6 +356,7 @@ export interface Canales {
   'usuarios:crear': (datos: DatosNuevoUsuario) => Resultado<Usuario>
   'usuarios:editar': (id: number, datos: DatosEdicionUsuario) => Resultado<Usuario>
   'usuarios:cambiarActivo': (id: number, activo: boolean) => Resultado<Usuario>
+  'usuarios:archivar': (id: number, archivar: boolean) => Resultado<Usuario>
   'usuarios:resetearClave': (id: number, claveTemporal: string) => Resultado<Usuario>
   /** Estado de la base compartida para la pantalla Usuarios. Con `comprobar` sincroniza primero. */
   'usuarios:estado': (comprobar: boolean) => Resultado<EstadoDeUsuarios>

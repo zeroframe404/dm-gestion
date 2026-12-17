@@ -14,6 +14,7 @@ export interface FilaUsuario {
   sucursal_id: number
   sucursal_nombre: string
   activo: number
+  archivado: number
   debe_cambiar_clave: number
   remoto_id: number | null
   creado_en: string
@@ -22,7 +23,7 @@ export interface FilaUsuario {
 
 export const CONSULTA_BASE = `
   SELECT u.id, u.nombre, u.usuario, u.clave_hash, u.rol, u.sucursal_id, s.nombre AS sucursal_nombre,
-         u.activo, u.debe_cambiar_clave, u.remoto_id, u.creado_en, u.actualizado_en
+         u.activo, u.archivado, u.debe_cambiar_clave, u.remoto_id, u.creado_en, u.actualizado_en
   FROM usuarios u
   JOIN sucursales s ON s.id = u.sucursal_id`
 
@@ -38,6 +39,7 @@ export function aUsuario(fila: FilaUsuario): Usuario {
     sucursalId: fila.sucursal_id,
     sucursalNombre: fila.sucursal_nombre,
     activo: fila.activo === 1,
+    archivado: fila.archivado === 1,
     debeCambiarClave: fila.debe_cambiar_clave === 1,
     creadoEn: fila.creado_en,
     actualizadoEn: fila.actualizado_en,
@@ -72,5 +74,5 @@ export function buscarFilaPorRemotoId(remotoId: number): FilaUsuario | null {
 }
 
 export function listarFilas(): FilaUsuario[] {
-  return db().prepare(`${CONSULTA_BASE} ORDER BY u.activo DESC, u.nombre COLLATE NOCASE, u.id`).all() as FilaUsuario[]
+  return db().prepare(`${CONSULTA_BASE} ORDER BY u.archivado, u.activo DESC, u.nombre COLLATE NOCASE, u.id`).all() as FilaUsuario[]
 }

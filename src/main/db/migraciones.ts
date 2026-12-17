@@ -2161,6 +2161,11 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     version: 43,
+    descripcion: 'Usuarios archivados: salen de la lista principal de Administración y no pueden ingresar',
+    sql: `ALTER TABLE usuarios ADD COLUMN archivado INTEGER NOT NULL DEFAULT 0 CHECK (archivado IN (0, 1));`,
+  },
+  {
+    version: 44,
     descripcion: 'Registro de la IA: lo que se habló con el asistente, hasta que sube al VPS',
     // La copia de ESTA computadora de cada pregunta y cada acción de la IA; `subida` dice si ya llegó al
     // VPS (ver registroDeIa.ts). Se sigue el mismo camino que `cotizaciones_hechas`.

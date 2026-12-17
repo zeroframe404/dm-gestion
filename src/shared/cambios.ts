@@ -47,6 +47,13 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     ],
   },
   {
+    version: '18.1.19',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Usuarios: ahora se pueden archivar usuarios (botón de la bandeja en cada fila). Un usuario archivado sale de la lista, no puede ingresar y conserva todo su historial; se lo restaura desde el botón «Archivados» (vuelve desactivado, hasta que se lo active).' },
+    ],
+  },
+  {
     version: '18.1.16',
     fecha: '2026-12-16',
     cambios: [
