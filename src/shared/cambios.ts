@@ -42,6 +42,7 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     version: '18.1.22',
     fecha: '2026-12-16',
     cambios: [
+      { tipo: 'modificado', texto: 'Cartera → Listado de pólizas y Cartera → Siniestros: los «Filtros de Búsqueda» ahora aparecen desplegados cada vez que entrás. Si los ocultás con «Ocultar filtros» se esconden, y con «Mostrar filtros» se vuelven a abrir.' },
       { tipo: 'agregado', texto: 'Clientes: en «Activos con deuda», debajo de «Con deuda», ahora dice desde cuándo debe («Debe hace 3 días», «Debe hace 2 meses»), contado desde el vencimiento de la cuota más vieja que no pagó. Si la cuota todavía no venció, dice cuándo vence. Lo mismo se ve en la ficha del cliente.' },
       { tipo: 'modificado', texto: 'Cartera: el cartel de deudores ya no sale una sola vez por mes. Mientras queden pólizas con cuotas impagas de meses anteriores, vuelve a aparecer cada 7 días cuando el administrador entra a la planilla, y además llega una notificación de Windows. Antes, tocar «Decidir después» lo dejaba callado hasta el mes siguiente.' },
     ],
