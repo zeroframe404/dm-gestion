@@ -562,6 +562,7 @@ const api: ApiDm = {
     actualizarSolicitud: (id, cambios) => invocar('miLink:actualizarSolicitud', id, cambios),
     denuncias: (filtros) => invocar('miLink:denuncias', filtros),
     actualizarDenuncia: (id, cambios) => invocar('miLink:actualizarDenuncia', id, cambios),
+    eliminarDenuncia: (id) => invocar('miLink:eliminarDenuncia', id),
     abrirArchivo: (archivo) => invocar('miLink:abrirArchivo', archivo),
     metricas: (dias, usuario) => invocar('miLink:metricas', dias, usuario),
     abrirPagina: (url) => invocar('miLink:abrirPagina', url),

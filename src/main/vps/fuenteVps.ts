@@ -1394,6 +1394,14 @@ export class FuenteVps implements FuenteHoja, AlmacenDeAdjuntos {
     return datos?.denuncias ?? []
   }
 
+  async miLinkEliminarDenuncia(actor: ActorDeMiLinkVps, id: string): Promise<void> {
+    await this.pedir(
+      'eliminar la denuncia de Mi link',
+      'DELETE',
+      `/api/dmg/mi-link/denuncias/${encodeURIComponent(id)}?${consultaDeMiLink(actor)}`,
+    )
+  }
+
   async miLinkActualizarDenuncia(
     actor: ActorDeMiLinkVps,
     id: string,

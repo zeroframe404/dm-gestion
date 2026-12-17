@@ -239,6 +239,10 @@ export async function actualizarDenunciaDeMiLink(actor: SesionUsuario, id: unkno
   return conElServidor((vps) => vps.miLinkActualizarDenuncia(actorDeMiLink(actor), idDe(id, 'la denuncia'), limpios))
 }
 
+export async function eliminarDenunciaDeMiLink(actor: SesionUsuario, id: unknown): Promise<void> {
+  return conElServidor((vps) => vps.miLinkEliminarDenuncia(actorDeMiLink(actor), idDe(id, 'la denuncia')))
+}
+
 /** La carpeta donde se bajan los adjuntos para abrirlos. La temporal: no es un archivo de la agencia. */
 function carpetaTemporalDeMiLink(): string {
   // Fuera de Electron (las pruebas) no hay `app`: la temporal del sistema es la misma idea.

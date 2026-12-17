@@ -251,6 +251,8 @@ interface ListadoDeMiLink<T> {
   recargar: (enSilencio?: boolean) => Promise<void>
   /** Reemplaza una fila por la que devolvió el VPS al guardarla, sin volver a pedir todo. */
   reemplazar: (fila: T) => void
+  /** Saca una fila del listado, por ejemplo después de borrarla en el VPS. */
+  quitar: (id: string) => void
 }
 
 /**
@@ -300,7 +302,9 @@ export function useListadoDeMiLink<T extends { id: string }>(
 
   const reemplazar = useCallback((fila: T) => setFilas((previas) => previas.map((previa) => (previa.id === fila.id ? fila : previa))), [])
 
-  return { filas, cargando, error, recargar, reemplazar }
+  const quitar = useCallback((id: string) => setFilas((previas) => previas.filter((previa) => previa.id !== id)), [])
+
+  return { filas, cargando, error, recargar, reemplazar, quitar }
 }
 
 // ---------------------------------------------------------------------------
