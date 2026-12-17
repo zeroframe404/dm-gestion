@@ -67,6 +67,7 @@ import {
 import { cajaConCache, comisionesConCache, imputadosConCache } from './servicios/cobranzasDesdeCache'
 import { guardarBinarioComo, guardarComo, guardarEn } from './servicios/exportacion'
 import { polizaParaImprimir } from './servicios/imprimirPoliza'
+import { imprimirRegistroDeMensajes } from './servicios/registroDeMensajesImpreso'
 import { guardarHtmlComoPdf, imprimirHtmlConDialogo, pdfDelHtml } from './servicios/impresion'
 import { leerSnapshotDeMetrica } from './servicios/metricasCache'
 import { estadoDeAlmacenamiento, guardarTotalDeAlmacenamiento } from './servicios/almacenamiento'
@@ -1879,6 +1880,7 @@ export function registrarIpc(): void {
   // El registro de todo lo que se dijo en la agencia. Se pide el rol acá además de en el servidor: un
   // dato que llega al renderer ya está afuera, y no ofrecerlo en la pantalla no es lo mismo que no darlo.
   manejar('mensajes:registro', async (filtros) => exito(await registroDeMensajes(exigirRol('SUPER_ADMIN'), filtros)))
+  manejar('mensajes:imprimirRegistro', async (pedido) => exito(await imprimirRegistroDeMensajes(exigirRol('SUPER_ADMIN'), pedido)))
 
   // Métricas: los números de la agencia.
   // Los agregados de plata de la agencia (lo recaudado del mes, su evolución, el reparto por medio de

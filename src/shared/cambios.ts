@@ -58,6 +58,15 @@ export const HISTORIAL_DE_CAMBIOS: VersionConCambios[] = [
     ],
   },
   {
+    version: '18.1.20',
+    fecha: '2026-12-16',
+    cambios: [
+      { tipo: 'agregado', texto: 'Administración → Registro de mensajes: los botones «Imprimir mensajes» (las charlas leídas de corrido, por conversación) e «Imprimir registro» (la tabla completa) mandan a la impresora de hojas A4 todo lo que muestra la búsqueda, no sólo la página que se ve.' },
+      { tipo: 'agregado', texto: 'Administración → Registro de mensajes: ahora se puede elegir la persona de una lista y filtrar por horario («Desde las» / «Hasta las»), por ejemplo para ver lo que se escribió fuera del horario de la agencia.' },
+      { tipo: 'eliminado', texto: 'Administración → Registro de mensajes: se sacó el cartel de arriba que explicaba qué contiene el registro.' },
+    ],
+  },
+  {
     version: '18.1.19',
     fecha: '2026-12-16',
     cambios: [

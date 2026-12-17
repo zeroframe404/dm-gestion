@@ -78,6 +78,8 @@ import type {
   ConversacionInterna,
   EstadoDeMensajeria,
   FiltrosDelLogDeMensajes,
+  PedidoDeImpresionDelRegistro,
+  ResultadoDeImpresionDelRegistro,
   HiloDeMensajes,
   LogDeMensajes,
   MensajeInterno,
@@ -870,6 +872,8 @@ export interface Canales {
   'mensajes:estado': () => Resultado<EstadoDeMensajeria>
   /** El registro de todos los mensajes de todos. Sólo SUPER_ADMIN; el corte lo hace el servidor. */
   'mensajes:registro': (filtros: FiltrosDelLogDeMensajes) => Resultado<LogDeMensajes>
+  /** Manda a la impresora A4 todo lo que cumple los filtros del registro. Sólo SUPER_ADMIN. */
+  'mensajes:imprimirRegistro': (pedido: PedidoDeImpresionDelRegistro) => Resultado<ResultadoDeImpresionDelRegistro>
 
   // Tareas
   'tareas:listar': (filtros: FiltrosTareas) => Resultado<ListadoTareas>
