@@ -761,6 +761,13 @@ export function cerrarSesionPorLicencia(motivo: string): void {
   emisor?.sesionCerrada(motivo)
 }
 
+/** La pantalla estuvo quieta más de lo que configuró la agencia: cierra la sesión (la credencial guardada sigue sirviendo). */
+export function cerrarSesionPorInactividad(motivo: string): void {
+  if (!sesion()) return
+  cerrarSesion()
+  emisor?.sesionCerrada(motivo)
+}
+
 export function cerrarSesionPorHorario(motivo: string): void {
   cerrarSesion()
   emisor?.sesionCerrada(motivo)

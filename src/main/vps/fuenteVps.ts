@@ -3,6 +3,7 @@
 // dmartinezseguros.com: el importador y el motor de sincronización no cambian nada.
 // Sólo corre en el proceso principal, igual que la fuente de Google.
 import type { EntradaDelRegistroDeIa } from '../../shared/asistente'
+import type { AlertaDeSeguridad, ConfigDeSeguridad, EventoDeSeguridad, FiltrosDeEventos, SesionAbierta } from '../../shared/seguridad'
 import type {
   EstadoBaseVps,
   EstadoDeGalenoNovedades as EstadoDeGalenoVps,
@@ -1534,6 +1535,59 @@ export class FuenteVps implements FuenteHoja, AlmacenDeAdjuntos {
   //
   // La lista de computadoras que pueden usar el puente y el interruptor (`/api/dmg/ips`). Sólo el
   // superadministrador (lo controla el servidor). Ninguno se reintenta solo: alguien está mirando la pantalla.
+
+  // ---- Ciberseguridad (registro, configuración, alertas, sesiones). Las rutas ven quién pide por la SESIÓN. ----
+
+  async seguridadConfig(): Promise<ConfigDeSeguridad> {
+    return (await this.pedir('leer la configuración de seguridad', 'GET', '/api/dmg/seguridad/config', undefined, {
+      reintentarSinRespuesta: false,
+    })) as ConfigDeSeguridad
+  }
+
+  async seguridadGuardarConfig(config: Pick<ConfigDeSeguridad, 'inactividadMin' | 'claveLargoMin' | 'umbralExportaciones'>): Promise<ConfigDeSeguridad> {
+    return (await this.pedir('guardar la configuración de seguridad', 'PUT', '/api/dmg/seguridad/config', config, {
+      reintentarSinRespuesta: false,
+    })) as ConfigDeSeguridad
+  }
+
+  async seguridadAnotar(tipo: string, objetivo: string, detalle: string): Promise<void> {
+    await this.pedir('anotar en el registro de seguridad', 'POST', '/api/dmg/seguridad/evento', { tipo, objetivo, detalle }, {
+      reintentarSinRespuesta: false,
+    })
+  }
+
+  async seguridadEventos(filtros: FiltrosDeEventos): Promise<EventoDeSeguridad[]> {
+    const consulta = new URLSearchParams()
+    for (const [clave, valor] of Object.entries(filtros)) if (valor) consulta.set(clave, valor)
+    consulta.set('limite', '500')
+    return (await this.pedir('leer el registro de seguridad', 'GET', `/api/dmg/seguridad/eventos?${consulta.toString()}`, undefined, {
+      reintentarSinRespuesta: false,
+    })) as EventoDeSeguridad[]
+  }
+
+  async seguridadAlertas(): Promise<AlertaDeSeguridad[]> {
+    return (await this.pedir('leer las alertas de seguridad', 'GET', '/api/dmg/seguridad/alertas', undefined, {
+      reintentarSinRespuesta: false,
+    })) as AlertaDeSeguridad[]
+  }
+
+  async seguridadSesiones(): Promise<SesionAbierta[]> {
+    return (await this.pedir('leer las sesiones abiertas', 'GET', '/api/dmg/seguridad/sesiones', undefined, {
+      reintentarSinRespuesta: false,
+    })) as SesionAbierta[]
+  }
+
+  async seguridadCerrarSesion(id: string): Promise<void> {
+    await this.pedir('cerrar una sesión', 'DELETE', `/api/dmg/seguridad/sesiones/${encodeURIComponent(id)}`, undefined, {
+      reintentarSinRespuesta: false,
+    })
+  }
+
+  async seguridadUltimosIngresos(): Promise<Array<{ usuario: string; ultimoIngresoEn: string }>> {
+    return (await this.pedir('leer los últimos ingresos', 'GET', '/api/dmg/seguridad/ultimos-ingresos', undefined, {
+      reintentarSinRespuesta: false,
+    })) as Array<{ usuario: string; ultimoIngresoEn: string }>
+  }
 
   async ipsEstado(actor: ActorDeMiLinkVps): Promise<EstadoDeAutorizacionesIp> {
     return (await this.pedir('leer las autorizaciones de IP', 'GET', `/api/dmg/ips?${consultaDeMiLink(actor)}`, undefined, {

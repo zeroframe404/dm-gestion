@@ -536,6 +536,17 @@ const api: ApiDm = {
     alResponderUnPedido: (escuchar) => suscribir('horario:respuesta', escuchar),
     alLlegarPedidos: (escuchar) => suscribir('horario:pedidos', escuchar),
   },
+  seguridad: {
+    config: () => invocar('seguridad:config'),
+    guardarConfig: (datos) => invocar('seguridad:guardarConfig', datos),
+    panel: () => invocar('seguridad:panel'),
+    eventos: (filtros) => invocar('seguridad:eventos', filtros),
+    alertas: () => invocar('seguridad:alertas'),
+    sesiones: () => invocar('seguridad:sesiones'),
+    cerrarSesion: (id) => invocar('seguridad:cerrarSesion', id),
+    sinIngresar: () => invocar('seguridad:sinIngresar'),
+    cerrarPorInactividad: () => invocar('seguridad:cerrarPorInactividad'),
+  },
   ips: {
     estado: () => invocar('ips:estado'),
     cambiarControl: (activa) => invocar('ips:cambiarControl', activa),
