@@ -24,6 +24,14 @@ import type {
 } from './horario'
 import type { AutorizacionesIp } from './autorizacionIp'
 import type {
+  AlertaDeSeguridad,
+  ConfigDeSeguridad,
+  EventoDeSeguridad,
+  PanelDeSeguridad,
+  SesionAbierta,
+  UsuarioSinIngresar,
+} from './seguridad'
+import type {
   ArchivoDeDenuncia,
   CambiosDeMiLink,
   DenunciaDeMiLink,
@@ -41,7 +49,7 @@ import type { MatrizPermisos } from './permisos'
 import type { Catalogos } from './catalogos'
 import type { Marca } from './marca'
 import type { EstadoDeLicencia, PuestoOcupado } from './licencia'
-import type { EstadoDelAsistente, PreguntaAlAsistente, RespuestaDelAsistente } from './asistente'
+import type { EstadoDelAsistente, FiltrosDelRegistroDeIa, PedidoDeResolverAccion, PreguntaAlAsistente, RegistroDeIa, RespuestaDelAsistente, ResultadoDeAccion } from './asistente'
 import type {
   EstadoDeApisDeAsegurados,
   FilaDeAsegurado,
@@ -356,6 +364,7 @@ export interface Canales {
   'usuarios:crear': (datos: DatosNuevoUsuario) => Resultado<Usuario>
   'usuarios:editar': (id: number, datos: DatosEdicionUsuario) => Resultado<Usuario>
   'usuarios:cambiarActivo': (id: number, activo: boolean) => Resultado<Usuario>
+  'usuarios:archivar': (id: number, archivar: boolean) => Resultado<Usuario>
   'usuarios:resetearClave': (id: number, claveTemporal: string) => Resultado<Usuario>
   /** Estado de la base compartida para la pantalla Usuarios. Con `comprobar` sincroniza primero. */
   'usuarios:estado': (comprobar: boolean) => Resultado<EstadoDeUsuarios>
@@ -1182,6 +1191,21 @@ export interface Canales {
   /** Saca una IP de la lista. */
   'ips:desautorizar': (id: string) => Resultado<AutorizacionesIp>
 
+  // Ciberseguridad: registro, configuración, alertas, sesiones y revisión de usuarios (ver servicios/seguridad.ts).
+  /** La configuración vigente: la lee cualquier sesión (la usa para el cierre por inactividad). */
+  'seguridad:config': () => Resultado<ConfigDeSeguridad>
+  'seguridad:guardarConfig': (datos: Pick<ConfigDeSeguridad, 'inactividadMin' | 'claveLargoMin' | 'umbralExportaciones'>) => Resultado<ConfigDeSeguridad>
+  /** El resumen de la pantalla de Ciberseguridad. SUPER_ADMIN. */
+  'seguridad:panel': () => Resultado<PanelDeSeguridad>
+  'seguridad:eventos': (filtros: { tipo?: string; usuario?: string; desde?: string; hasta?: string }) => Resultado<EventoDeSeguridad[]>
+  'seguridad:alertas': () => Resultado<AlertaDeSeguridad[]>
+  'seguridad:sesiones': () => Resultado<SesionAbierta[]>
+  /** Cierra la sesión de otra persona; devuelve la lista actualizada. */
+  'seguridad:cerrarSesion': (id: string) => Resultado<SesionAbierta[]>
+  'seguridad:sinIngresar': () => Resultado<UsuarioSinIngresar[]>
+  /** La pantalla detectó inactividad: anota y cierra la sesión de esta computadora. */
+  'seguridad:cerrarPorInactividad': () => Resultado<null>
+
   // Cartera → Galeno NOVEDADES (15.4). Distinto canal y distinto nombre que el bloque de arriba a
   // propósito: esto NO es la API REST de Galeno (cotización/emisión), es la sincronización con el
   // portal de Galeno que corre en el VPS —está siempre encendido y tiene una sola credencial—; esta
@@ -1294,6 +1318,8 @@ export interface Canales {
   /** Si está listo. Lo pide cualquiera con sesión; sin ningún secreto adentro. */
   'asistente:estado': () => Resultado<EstadoDelAsistente>
   'asistente:preguntar': (pregunta: PreguntaAlAsistente) => Resultado<RespuestaDelAsistente>
+  'asistente:resolverAccion': (pedido: PedidoDeResolverAccion) => Resultado<ResultadoDeAccion>
+  'asistente:registro': (filtros: FiltrosDelRegistroDeIa) => Resultado<RegistroDeIa>
   /** Sólo el superadministrador: carga la clave de Anthropic y la manda al VPS para las demás computadoras. */
   'asistente:guardarClave': (claveApi: string) => Resultado<EstadoDelAsistente>
   'asistente:borrarClave': () => Resultado<EstadoDelAsistente>

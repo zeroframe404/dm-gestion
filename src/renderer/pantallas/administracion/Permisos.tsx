@@ -292,6 +292,24 @@ export function Permisos() {
                 </span>
               </span>
             </label>
+            {(rolPersonalizado ? rolPersonalizado.base === 'ADMIN' : seleccionado === 'ADMIN') && (
+              <label className="flex items-start gap-2 text-sm text-slate-800">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4"
+                  checked={opciones.iaAvanzada}
+                  disabled={deshabilitado}
+                  onChange={(evento) => cambiarOpcion('iaAvanzada', evento.target.checked)}
+                />
+                <span>
+                  <span className="font-semibold">IA avanzada</span>
+                  <span className="block text-xs text-slate-500">
+                    La IA puede agregar, modificar y eliminar datos (siempre pide confirmación) y armar PDF y Excel descargables.
+                    Sin esto sólo consulta y muestra gráficos. El superadministrador siempre lo tiene; un usuario nunca.
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
 
           {estado.puedeEditar && (

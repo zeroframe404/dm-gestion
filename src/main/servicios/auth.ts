@@ -34,6 +34,7 @@ async function ingresarLocal(usuario: string, clave: string): Promise<SesionUsua
     const motivo = !fila || !fila.clave_hash ? compartida.motivoSinAccesoLocal() : null
     throw new ErrorDeNegocio(motivo ?? 'Usuario o contraseña incorrectos.')
   }
+  if (fila.archivado === 1) throw new ErrorDeNegocio('Tu usuario fue archivado. Consultá con un administrador.')
   if (fila.activo !== 1) throw new ErrorDeNegocio('Tu usuario está desactivado. Consultá con un administrador.')
 
   const nuevaSesion = filaASesion(fila)

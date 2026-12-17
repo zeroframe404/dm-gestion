@@ -53,3 +53,36 @@ test('las dos respuestas fijas salen tal cual, aunque la IA les agregue algo', (
   assert.equal(normalizarRespuesta('**Esa pregunta viola los terminos y condiciones de Claude**'), RESPUESTA_CONTRA_LOS_TERMINOS)
   assert.equal(normalizarRespuesta('Hay **3 pólizas** que vencen esta semana.'), 'Hay **3 pólizas** que vencen esta semana.')
 })
+
+// ---------------------------------------------------------------------------
+// IA avanzada, gráficos y registro
+// ---------------------------------------------------------------------------
+import { normalizarMatriz, opcionesDe, opcionesPorDefecto, permisosPorDefecto } from '../src/shared/permisos'
+import { validarGrafico, validarTablero } from '../src/shared/asistente'
+
+test('la «IA avanzada» viene apagada, el superadministrador siempre la tiene y se conserva al guardar', () => {
+  assert.equal(opcionesPorDefecto('ADMIN').iaAvanzada, false)
+  assert.equal(opcionesPorDefecto('EMPLEADO').iaAvanzada, false)
+  assert.equal(opcionesDe(permisosPorDefecto(), 'SUPER_ADMIN').iaAvanzada, true)
+  // una matriz vieja, sin el campo, queda con la IA avanzada apagada
+  const vieja = normalizarMatriz({ opciones: { ADMIN: { puedeSolicitar: true, puedeResolver: true } } })
+  assert.equal(vieja.opciones.ADMIN?.iaAvanzada, false)
+  // y si se prende, normalizar no lo apaga
+  const prendida = normalizarMatriz({ opciones: { ADMIN: { puedeSolicitar: false, puedeResolver: true, iaAvanzada: true } } })
+  assert.equal(opcionesDe(prendida, 'ADMIN').iaAvanzada, true)
+  assert.equal(opcionesDe(prendida, 'EMPLEADO').iaAvanzada, false)
+})
+
+test('los gráficos de la IA se validan: forma, tope de puntos y números', () => {
+  const bueno = validarGrafico({ tipo: 'lineas', titulo: 'Altas', etiquetas: ['Ene', 'Feb'], series: [{ nombre: 'A', valores: [1, '2'] }], unidad: '$' })
+  assert.deepEqual(bueno?.series[0]?.valores, [1, 2])
+  assert.equal(validarGrafico({ tipo: 'rara', etiquetas: ['a'], series: [{ nombre: 'x', valores: [1] }] })?.tipo, 'barras')
+  assert.equal(validarGrafico({ tipo: 'barras', etiquetas: [], series: [] }), null)
+  assert.equal(validarGrafico('hola'), null)
+  const largo = validarGrafico({ tipo: 'barras', etiquetas: Array.from({ length: 200 }, (_, i) => `e${i}`), series: [{ nombre: 'x', valores: Array.from({ length: 200 }, () => 1) }] })
+  assert.equal(largo?.etiquetas.length, 60)
+  assert.equal(validarTablero({ titulo: 'Vacío' }), null)
+  const tablero = validarTablero({ titulo: 'Mes', tarjetas: [{ titulo: 'Altas', valor: '12' }], graficos: [{ tipo: 'torta', titulo: 'x', etiquetas: ['a'], series: [{ nombre: 's', valores: [1] }] }, 'basura'] })
+  assert.equal(tablero?.tarjetas.length, 1)
+  assert.equal(tablero?.graficos.length, 1)
+})
