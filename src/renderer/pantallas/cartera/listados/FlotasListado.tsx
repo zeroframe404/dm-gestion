@@ -2,9 +2,12 @@
 // 6 o más pólizas vigentes con el mismo nombre. Se busca por nombre y, al desplegar, se ven todos los autos.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { MINIMO_DE_POLIZAS_DE_UNA_FLOTA, type Flota } from '../../../../shared/flotas'
+import { Icono } from '../../../componentes/Icono'
 import { Alerta, Cargando, Tarjeta } from '../../../componentes/ui'
 import { useRefrescoEnVivo } from '../../../contexto/DatosEnVivo'
 import { useNavegacion } from '../../../contexto/Navegacion'
+
+const AVISO_DE_FLOTAS = `Una flota aparece sola cuando hay ${MINIMO_DE_POLIZAS_DE_UNA_FLOTA} o más pólizas vigentes de autos con el mismo nombre de titular. No hay nada que cargar.`
 
 const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
@@ -48,17 +51,32 @@ export default function FlotasListado() {
 
   return (
     <div className="flex flex-col gap-4 p-6">
-      <Alerta tono="aviso">
-        Una flota aparece sola cuando hay {MINIMO_DE_POLIZAS_DE_UNA_FLOTA} o más pólizas vigentes de autos con el mismo nombre de titular. No hay nada que cargar.
-      </Alerta>
-      <input
-        type="search"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-        placeholder="Buscar empresa…"
-        aria-label="Buscar empresa"
-        className="w-full max-w-md rounded-md border border-borde px-3 py-2 text-sm"
-      />
+      <div className="flex items-center gap-2">
+        <span className="group relative inline-flex">
+          <button
+            type="button"
+            aria-label={AVISO_DE_FLOTAS}
+            title={AVISO_DE_FLOTAS}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-texto-suave transition-colors hover:text-primario focus-visible:outline-none focus-visible:ring-2"
+          >
+            <Icono nombre="ayuda" tamano={20} />
+          </button>
+          <span
+            role="tooltip"
+            className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-72 rounded-lg border border-borde bg-white px-3 py-2 text-xs leading-relaxed text-texto shadow-lg group-hover:block group-focus-within:block"
+          >
+            {AVISO_DE_FLOTAS}
+          </span>
+        </span>
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar empresa…"
+          aria-label="Buscar empresa"
+          className="w-full max-w-md rounded-md border border-borde px-3 py-2 text-sm"
+        />
+      </div>
       {visibles.length === 0 && <p className="text-sm text-texto-suave">No hay flotas para mostrar.</p>}
       {visibles.map((f) => {
         const abierta = abiertas.has(f.nombre)
