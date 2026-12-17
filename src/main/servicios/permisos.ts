@@ -131,6 +131,16 @@ export function puedeEditar(actor: SesionUsuario, area: Area): boolean {
   return alcanza(nivelDelActor(actor, area), 'editar')
 }
 
+/**
+ * ¿Este usuario tiene la «IA avanzada»? El superadministrador siempre; un administrador (o un rol
+ * personalizado con base de administrador) sólo si se lo activaron en Permisos; un usuario, nunca.
+ */
+export function tieneIaAvanzada(actor: SesionUsuario): boolean {
+  if (actor.rol === 'SUPER_ADMIN') return true
+  if (actor.rol !== 'ADMIN') return false
+  return opcionesDe(matrizVigente(), actor.rol, actor.usuario).iaAvanzada
+}
+
 export function misPermisos(actor: SesionUsuario): MisPermisos {
   const matriz = matrizVigente()
   const opciones = opcionesDe(matriz, actor.rol, actor.usuario)
@@ -296,6 +306,9 @@ function cambiosParaElHistorial(antes: MatrizPermisos, despues: MatrizPermisos):
     }
     if (a.puedeResolver !== d.puedeResolver) {
       cambios.push({ campo: `Autorizaciones de ${nombre}`, texto: d.puedeResolver ? 'Puede resolver autorizaciones puntuales' : 'Ya no puede resolver autorizaciones puntuales' })
+    }
+    if (a.iaAvanzada !== d.iaAvanzada) {
+      cambios.push({ campo: `IA avanzada de ${nombre}`, texto: d.iaAvanzada ? 'La IA puede modificar datos y armar PDF y Excel' : 'La IA vuelve a ser sólo de consulta' })
     }
   }
   return cambios

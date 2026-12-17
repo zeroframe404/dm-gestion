@@ -47,6 +47,27 @@ export const AYUDA_ADMINISTRACION: Record<string, ContenidoDeAyuda> = {
       },
     ],
   },
+  'administracion.registroia': {
+    clave: 'administracion.registroia',
+    titulo: 'Administración → Registro de la IA',
+    resumen: 'Todo lo que se habló con el asistente con IA: qué preguntó cada persona, qué contestó y qué cambios propuso. Sólo lo ve el superadministrador.',
+    secciones: [
+      {
+        titulo: 'Qué muestra',
+        parrafos: [
+          'Cada pregunta que alguien le hizo a la IA, con lo que ella contestó y lo que consultó para contestar. Se puede filtrar por persona, por texto, por fechas y por tipo (preguntas o acciones).',
+          'Cuando la IA propone un cambio (agregar, modificar, borrar o armar un PDF o Excel), queda anotado qué propuso y si la persona lo confirmó, lo canceló o falló. Nada de lo que propone la IA se hace sin esa confirmación.',
+          'Viene del servidor de la agencia, así que están las conversaciones de todas las computadoras. Si una computadora estaba sin internet, su parte aparece cuando vuelve la conexión.',
+        ],
+      },
+      {
+        titulo: 'Quién puede entrar',
+        parrafos: [
+          'Sólo el superadministrador, y no se puede delegar desde Permisos. El control está en tres lugares: la pestaña no se dibuja para los demás, el programa lo vuelve a pedir y el servidor también.',
+        ],
+      },
+    ],
+  },
   'administracion.registromensajes': {
     clave: 'administracion.registromensajes',
     titulo: 'Administración → Registro de mensajes',
@@ -174,6 +195,7 @@ export const AYUDA_ADMINISTRACION: Record<string, ContenidoDeAyuda> = {
         titulo: 'Autorizaciones puntuales',
         parrafos: [
           'Cada rol tiene dos casilleros. «Puede solicitar autorizaciones puntuales» le da a esa persona, en la campana de la barra superior, un botón para pedir acceso a un módulo que no tiene: elige el módulo, si necesita sólo leer o leer y escribir, y puede explicar para qué. «Puede resolver autorizaciones puntuales» hace que vea esos pedidos y decida. El superadministrador siempre puede resolver.',
+          'En los roles de administrador hay un tercer casillero, «IA avanzada»: deja que el asistente con IA proponga agregar, modificar y eliminar datos y arme PDF y Excel descargables. Cada propuesta aparece como una tarjeta y no se hace hasta que la persona aprieta «Confirmar». El superadministrador siempre la tiene; un usuario, nunca. Consultar las APIs y ver gráficos interactivos no la necesita.',
           'Quien resuelve elige entre «Permitido» (lectura y escritura), «Solo lectura» o «Sin permiso» (denegar), cuánto dura (una hora, cuatro, hasta el final del día o siete días) y puede dejar un mensaje. La respuesta, con el mensaje, le llega a quien pidió en su campana. Cuando vence, el acceso se apaga solo. Nadie puede dar más de lo que él mismo tiene en ese módulo.',
         ],
       },

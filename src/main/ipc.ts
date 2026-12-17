@@ -12,7 +12,8 @@ import { estadoDeLaDemo } from './demo/servidor'
 import { abrirEnlaceDeLaDemo } from './demo/enlaces'
 import { carpetaDatos, rutaBaseDeDatos, rutaConfig } from './rutas'
 import { cambiarClave, ingresar, salir } from './servicios/auth'
-import { estadoDelAsistente, olvidarConversaciones, preguntarAlAsistente } from './servicios/asistente'
+import { estadoDelAsistente, olvidarConversaciones, preguntarAlAsistente, resolverAccionDelAsistente } from './servicios/asistente'
+import { leerRegistroDeIa } from './servicios/registroDeIa'
 import { pareceClaveDeAnthropic } from '../shared/asistente'
 import { cerrarSesionPorInactividad, comprobarAcceso, conectarEmisor, estadoDeAcceso, estadoDeUsuarios, subirLocales } from './servicios/baseDeUsuarios'
 import {
@@ -2893,6 +2894,10 @@ export function registrarIpc(): void {
   // superadministrador y viaja cifrada al VPS para el resto de las computadoras (ajuste `iaAnthropic`).
   manejar('asistente:estado', () => exito(estadoDelAsistente(exigirSesion())))
   manejar('asistente:preguntar', async (pregunta) => exito(await preguntarAlAsistente(pregunta, exigirSesion())))
+  // Confirmar o cancelar lo que propuso la IA. Se vuelve a mirar el permiso adentro: acá sólo se pide sesión.
+  manejar('asistente:resolverAccion', async (pedido) => exito(await resolverAccionDelAsistente(pedido, exigirSesion())))
+  // Registro de lo que se habló con la IA: sólo el superadministrador, y el servicio lo vuelve a pedir.
+  manejar('asistente:registro', async (filtros) => exito(await leerRegistroDeIa(exigirRol('SUPER_ADMIN'), filtros)))
   manejar('asistente:guardarClave', async (claveApi) => {
     const actor = exigirRol('SUPER_ADMIN')
     if (esDemo()) throw new ErrorDeNegocio('En la demo el asistente con IA no se configura.')
